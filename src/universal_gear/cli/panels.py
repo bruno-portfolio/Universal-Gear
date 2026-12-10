@@ -382,20 +382,31 @@ def render_track_record(
     table.add_column("Metric", min_width=16)
     table.add_column("Value", justify="right", min_width=8)
 
-    hr = metrics["hit_rate"]
-    hr_style = "green" if hr >= HIT_RATE_GOOD else "yellow" if hr >= HIT_RATE_FAIR else "red"
-    table.add_row("Hit Rate", Text(f"{hr:.0%}", style=hr_style))
+    if metrics["evaluated"]:
+        hr = metrics["hit_rate"]
+        hr_style = "green" if hr >= HIT_RATE_GOOD else "yellow" if hr >= HIT_RATE_FAIR else "red"
+        table.add_row("Hit Rate", Text(f"{hr:.0%}", style=hr_style))
 
-    mae = metrics["mae"]
-    mae_style = "green" if mae <= MAE_GOOD else "yellow" if mae <= MAE_FAIR else "red"
-    table.add_row("Mean Abs Error", Text(f"{mae:.1f}%", style=mae_style))
+        mae = metrics["mae"]
+        mae_style = "green" if mae <= MAE_GOOD else "yellow" if mae <= MAE_FAIR else "red"
+        table.add_row("Mean Abs Error", Text(f"{mae:.1f}%", style=mae_style))
 
-    bias_val = metrics["bias"]
-    bias_label = (
-        "over-predicting" if bias_val > 0 else "under-predicting" if bias_val < 0 else "unbiased"
-    )
-    bias_style = "dim" if abs(bias_val) < BIAS_NOTABLE else "yellow"
-    table.add_row("Bias", Text(f"{bias_val:+.1f}% ({bias_label})", style=bias_style))
+        bias_val = metrics["bias"]
+        bias_label = (
+            "over-predicting"
+            if bias_val > 0
+            else "under-predicting"
+            if bias_val < 0
+            else "unbiased"
+        )
+        bias_style = "dim" if abs(bias_val) < BIAS_NOTABLE else "yellow"
+        table.add_row("Bias", Text(f"{bias_val:+.1f}% ({bias_label})", style=bias_style))
+
+    if metrics["pending"]:
+        table.add_row(
+            "Pending",
+            Text(f"{int(metrics['pending'])} without observed outcome", style="dim"),
+        )
 
     table.add_row("Scorecards", str(len(feedback.scorecards)))
 

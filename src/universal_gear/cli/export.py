@@ -371,6 +371,8 @@ def _xlsx_feedback(wb: Any, result: PipelineResult) -> None:
 
     rows: list[list[Any]] = []
     for sc in result.feedback.scorecards:
+        if not sc.predictions_vs_reality:
+            rows.append([str(sc.decision_id), "-", "", "", "", "", sc.decision_outcome])
         for pvr in sc.predictions_vs_reality:
             hit = "Sim" if pvr.within_confidence else "Nao"
             rows.append([

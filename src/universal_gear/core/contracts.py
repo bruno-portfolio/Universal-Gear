@@ -4,14 +4,28 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from enum import StrEnum
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
 
 def _utcnow() -> datetime:
     return datetime.now(UTC)
+
+
+def _holds(operator: str, threshold: float | tuple[float, float], value: float) -> bool:
+    if operator == "between" and isinstance(threshold, tuple):
+        low, high = threshold
+        return low <= value <= high
+    if operator == "gt" and not isinstance(threshold, tuple):
+        return value > threshold
+    if operator == "lt" and not isinstance(threshold, tuple):
+        return value < threshold
+    raise ValueError(f"Cannot apply operator {operator!r} to threshold {threshold!r}")
 
 
 class SourceType(StrEnum):
@@ -177,6 +191,10 @@ class ValidationCriterion(BaseModel):
     threshold: float | tuple[float, float]
     description: str
 
+    def holds(self, value: float) -> bool:
+        """Whether an observed value of the metric meets the criterion (gt, lt or between)."""
+        return _holds(self.operator, self.threshold, value)
+
 
 class Hypothesis(BaseModel):
     """Testable hypothesis derived from market states."""
@@ -208,6 +226,24 @@ class Hypothesis(BaseModel):
         if not v:
             raise ValueError("Hypothesis requires at least 1 falsification criterion")
         return v
+
+    def evaluate(self, observed: Mapping[str, float]) -> HypothesisStatus:
+        """Status that observed metric values give the hypothesis, judged by its own criteria.
+
+        Rejected as soon as one falsification criterion holds; confirmed when every validation
+        criterion is observed and holds; pending otherwise. The criteria are fixed when the
+        hypothesis is created, so the analyzer that wrote them cannot grade its own claim.
+        """
+        if any(
+            c.metric in observed and c.holds(observed[c.metric])
+            for c in self.falsification_criteria
+        ):
+            return HypothesisStatus.REJECTED
+        if all(
+            c.metric in observed and c.holds(observed[c.metric]) for c in self.validation_criteria
+        ):
+            return HypothesisStatus.CONFIRMED
+        return HypothesisStatus.PENDING
 
 
 class HypothesisResult(BaseModel):
@@ -295,6 +331,10 @@ class Condition(BaseModel):
     threshold: float
     window: str
 
+    def holds(self, value: float) -> bool:
+        """Whether an observed value of the metric meets the condition (gt or lt)."""
+        return _holds(self.operator, self.threshold, value)
+
 
 class DecisionObject(BaseModel):
     """Structured decision object."""
@@ -328,6 +368,8 @@ class PredictionVsReality(BaseModel):
 
     ``error_pct`` is signed: ``(predicted - actual) / |predicted|`` in percent, positive when the
     projection was above reality, so its mean measures bias and its absolute mean the error.
+    ``within_confidence`` says whether the observation came out as projected: inside the
+    confidence interval or, for a decision condition, meeting the condition.
     """
 
     model_config = ConfigDict(frozen=True)

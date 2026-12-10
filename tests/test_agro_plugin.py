@@ -20,7 +20,6 @@ from universal_gear.core.contracts import (
     HypothesisResult,
     HypothesisStatus,
     MarketState,
-    PredictionVsReality,
     RiskLevel,
     Scenario,
     SignalValue,
@@ -490,92 +489,15 @@ class TestAgroMonitor:
         )
 
     @pytest.mark.offline
-    def test_evaluate_decision_produces_scorecard(self):
+    def test_decisions_stay_pending_without_observed_outcome(self):
         monitor = self._make_monitor()
         dec = self._make_decision_object()
 
         scorecard = monitor._evaluate_decision(dec)
 
         assert scorecard.decision_id == dec.decision_id
-        assert len(scorecard.predictions_vs_reality) > 0
-        assert scorecard.predictions_vs_reality[0].metric == "spread_pct"
-
-    @pytest.mark.offline
-    def test_evaluate_decision_without_conditions_uses_confidence(self):
-        monitor = self._make_monitor()
-        dec = self._make_decision_object(conditions=[])
-
-        scorecard = monitor._evaluate_decision(dec)
-
-        assert scorecard.predictions_vs_reality[0].metric == "confidence"
-
-    @pytest.mark.offline
-    def test_assess_outcome_beneficial(self):
-        monitor = self._make_monitor()
-        predictions = [
-            PredictionVsReality(
-                metric="m1",
-                predicted=5.0,
-                actual=5.1,
-                error_pct=2.0,
-                within_confidence=True,
-            ),
-            PredictionVsReality(
-                metric="m2",
-                predicted=10.0,
-                actual=9.8,
-                error_pct=2.0,
-                within_confidence=True,
-            ),
-        ]
-        assert monitor._assess_outcome(predictions) == "beneficial"
-
-    @pytest.mark.offline
-    def test_assess_outcome_detrimental(self):
-        monitor = self._make_monitor()
-        predictions = [
-            PredictionVsReality(
-                metric="m1",
-                predicted=5.0,
-                actual=8.0,
-                error_pct=60.0,
-                within_confidence=False,
-            ),
-            PredictionVsReality(
-                metric="m2",
-                predicted=10.0,
-                actual=3.0,
-                error_pct=70.0,
-                within_confidence=False,
-            ),
-        ]
-        assert monitor._assess_outcome(predictions) == "detrimental"
-
-    @pytest.mark.offline
-    def test_assess_outcome_neutral(self):
-        monitor = self._make_monitor()
-        predictions = [
-            PredictionVsReality(
-                metric="m1",
-                predicted=5.0,
-                actual=5.1,
-                error_pct=2.0,
-                within_confidence=True,
-            ),
-            PredictionVsReality(
-                metric="m2",
-                predicted=10.0,
-                actual=3.0,
-                error_pct=70.0,
-                within_confidence=False,
-            ),
-        ]
-        assert monitor._assess_outcome(predictions) == "neutral"
-
-    @pytest.mark.offline
-    def test_assess_outcome_empty_predictions(self):
-        monitor = self._make_monitor()
-        assert monitor._assess_outcome([]) == "neutral"
+        assert scorecard.decision_outcome == "pending"
+        assert scorecard.predictions_vs_reality == []
 
 
 # ---------------------------------------------------------------------------
@@ -733,6 +655,4 @@ class TestAgroCoherenceImprovements:
         )
 
         sc = monitor._evaluate_decision(dec)
-        trend = monitor._compute_accuracy_trend([sc])
-        assert len(trend) == 1
-        assert 0.0 <= trend[0] <= 1.0
+        assert monitor._compute_accuracy_trend([sc]) == []

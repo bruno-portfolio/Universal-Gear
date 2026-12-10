@@ -461,3 +461,50 @@ def test_enum_serialise_in_model_dump():
     dumped = sm.model_dump()
     assert dumped["source_type"] == "synthetic"
     assert dumped["reliability"] == "high"
+
+
+@pytest.mark.offline
+@pytest.mark.parametrize(
+    ("operator", "threshold", "value", "expected"),
+    [
+        ("gt", 2.0, 2.5, True),
+        ("gt", 2.0, 2.0, False),
+        ("lt", -1.0, -1.5, True),
+        ("between", (-1.0, 1.0), 0.3, True),
+        ("between", (-1.0, 1.0), 1.3, False),
+    ],
+)
+def test_validation_criterion_holds(operator, threshold, value, expected):
+    criterion = _make_validation_criterion(operator=operator, threshold=threshold)
+    assert criterion.holds(value) is expected
+
+
+@pytest.mark.offline
+def test_unknown_operator_fails_loudly():
+    with pytest.raises(ValueError, match="Cannot apply"):
+        _make_validation_criterion(operator="gte").holds(1.0)
+
+
+@pytest.mark.offline
+@pytest.mark.parametrize(
+    ("observed", "expected"),
+    [
+        ({"z": 2.4}, HypothesisStatus.CONFIRMED),
+        ({"z": 0.2}, HypothesisStatus.REJECTED),
+        ({"z": 1.5}, HypothesisStatus.PENDING),
+        ({}, HypothesisStatus.PENDING),
+    ],
+)
+def test_hypothesis_is_judged_by_its_own_criteria(observed, expected):
+    hypothesis = Hypothesis(
+        statement="Price outlier",
+        rationale="z-score 2.5",
+        confidence=0.6,
+        valid_until=datetime.now(UTC) + timedelta(days=14),
+        validation_criteria=[_make_validation_criterion(metric="z", operator="gt", threshold=2.0)],
+        falsification_criteria=[
+            _make_validation_criterion(metric="z", operator="between", threshold=(-1.0, 1.0))
+        ],
+        source_states=[uuid4()],
+    )
+    assert hypothesis.evaluate(observed) == expected

@@ -495,6 +495,26 @@ class TestTrackRecord:
         render_track_record(feedback, con)
         assert buf.getvalue() == ""
 
+    def test_pending_scorecards_show_no_rates(self):
+        con, buf = _make_console()
+        feedback = FeedbackResult(
+            scorecards=[
+                Scorecard(
+                    decision_id=uuid4(),
+                    predictions_vs_reality=[],
+                    decision_outcome="pending",
+                )
+            ],
+            sources_updated=0,
+            thresholds_adjusted=0,
+        )
+
+        render_track_record(feedback, con)
+        output = buf.getvalue()
+
+        assert "Pending" in output
+        assert "Hit Rate" not in output
+
     def test_renders_scorecard_count(self):
         con, buf = _make_console()
         feedback = _make_feedback(n_scorecards=7)

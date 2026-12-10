@@ -11,7 +11,7 @@ PERFECT_HIT_RATE = 1.0
 
 
 def hit_rate(scorecard: Scorecard) -> float:
-    """Fraction of predictions within confidence interval."""
+    """Fraction of predictions that came out as projected (``within_confidence``)."""
     preds = scorecard.predictions_vs_reality
     if not preds:
         return 0.0
@@ -35,17 +35,21 @@ def bias(scorecard: Scorecard) -> float:
 
 
 def summary(feedback: FeedbackResult) -> dict[str, float]:
-    """Aggregate metrics across all scorecards in a FeedbackResult."""
-    if not feedback.scorecards:
-        return {"hit_rate": 0.0, "mae": 0.0, "bias": 0.0}
+    """Aggregate metrics across the scorecards that compared predictions with reality.
 
-    rates = [hit_rate(s) for s in feedback.scorecards]
-    maes = [mean_absolute_error(s) for s in feedback.scorecards]
-    biases = [bias(s) for s in feedback.scorecards]
+    Pending scorecards (no observed outcome yet) are counted in ``pending`` and left out of the
+    rates; with nothing evaluated the rates are 0.0 and ``evaluated`` is 0.
+    """
+    evaluated = [s for s in feedback.scorecards if s.predictions_vs_reality]
+    pending = len(feedback.scorecards) - len(evaluated)
+    if not evaluated:
+        return {"hit_rate": 0.0, "mae": 0.0, "bias": 0.0, "evaluated": 0, "pending": pending}
 
-    n = len(feedback.scorecards)
+    n = len(evaluated)
     return {
-        "hit_rate": sum(rates) / n,
-        "mae": sum(maes) / n,
-        "bias": sum(biases) / n,
+        "hit_rate": sum(hit_rate(s) for s in evaluated) / n,
+        "mae": sum(mean_absolute_error(s) for s in evaluated) / n,
+        "bias": sum(bias(s) for s in evaluated) / n,
+        "evaluated": n,
+        "pending": pending,
     }

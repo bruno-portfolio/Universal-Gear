@@ -331,5 +331,5 @@ async def test_agro_monitor_produces_scorecards():
     assert len(feedback_result.scorecards) == len(decision_result.decisions)
 
     for scorecard in feedback_result.scorecards:
-        assert scorecard.decision_outcome in ("beneficial", "neutral", "detrimental")
-        assert len(scorecard.predictions_vs_reality) >= 1
+        assert scorecard.decision_outcome == "pending"
+        assert scorecard.predictions_vs_reality == []

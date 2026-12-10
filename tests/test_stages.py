@@ -509,29 +509,35 @@ class TestBacktestMonitor:
 
     @pytest.mark.offline
     async def test_produces_one_scorecard_per_decision(self, decision_result):
-        monitor = BacktestMonitor(BacktestConfig(seed=42))
+        monitor = BacktestMonitor(BacktestConfig())
         feedback = await monitor.evaluate(decision_result)
 
         assert len(feedback.scorecards) == len(decision_result.decisions)
 
     @pytest.mark.offline
-    async def test_deterministic_with_seed(self, decision_result):
-        monitor_a = BacktestMonitor(BacktestConfig(seed=42))
-        monitor_b = BacktestMonitor(BacktestConfig(seed=42))
+    async def test_decisions_without_observed_values_stay_pending(self, decision_result):
+        feedback = await BacktestMonitor(BacktestConfig()).evaluate(decision_result)
 
-        feedback_a = await monitor_a.evaluate(decision_result)
-        feedback_b = await monitor_b.evaluate(decision_result)
+        assert {sc.decision_outcome for sc in feedback.scorecards} == {"pending"}
+        assert all(not sc.predictions_vs_reality for sc in feedback.scorecards)
 
-        for sc_a, sc_b in zip(feedback_a.scorecards, feedback_b.scorecards, strict=True):
-            for pvr_a, pvr_b in zip(
-                sc_a.predictions_vs_reality, sc_b.predictions_vs_reality, strict=True
-            ):
-                assert pvr_a.actual == pvr_b.actual
-                assert pvr_a.error_pct == pvr_b.error_pct
+    @pytest.mark.offline
+    async def test_condition_is_checked_against_the_observed_value(self, decision_result):
+        met = await BacktestMonitor(BacktestConfig(actuals={"spread_pct": -18.0})).evaluate(
+            decision_result
+        )
+        missed = await BacktestMonitor(BacktestConfig(actuals={"spread_pct": -3.0})).evaluate(
+            decision_result
+        )
+
+        assert [p.within_confidence for p in met.scorecards[0].predictions_vs_reality] == [True]
+        assert met.scorecards[0].decision_outcome == "beneficial"
+        assert [p.within_confidence for p in missed.scorecards[0].predictions_vs_reality] == [False]
+        assert missed.scorecards[0].decision_outcome == "detrimental"
 
     @pytest.mark.offline
     async def test_scorecard_decision_id_matches(self, decision_result):
-        monitor = BacktestMonitor(BacktestConfig(seed=42))
+        monitor = BacktestMonitor(BacktestConfig())
         feedback = await monitor.evaluate(decision_result)
 
         expected_ids = {d.decision_id for d in decision_result.decisions}
@@ -540,19 +546,14 @@ class TestBacktestMonitor:
 
     @pytest.mark.offline
     async def test_error_is_signed_predicted_minus_actual(self, decision_result):
-        pvrs = [
-            p
-            for seed in range(5)
-            for sc in (
-                await BacktestMonitor(BacktestConfig(seed=seed)).evaluate(decision_result)
-            ).scorecards
-            for p in sc.predictions_vs_reality
-        ]
+        feedback = await BacktestMonitor(BacktestConfig(actuals={"spread_pct": -12.0})).evaluate(
+            decision_result
+        )
 
-        assert any(p.actual > p.predicted for p in pvrs)
-        for p in pvrs:
-            expected = (p.predicted - p.actual) / abs(p.predicted) * 100
-            assert p.error_pct == pytest.approx(expected, abs=0.01)
+        (prediction,) = feedback.scorecards[0].predictions_vs_reality
+        assert prediction.predicted == -15.0
+        assert prediction.actual == -12.0
+        assert prediction.error_pct == pytest.approx((-15.0 + 12.0) / 15.0 * 100)
 
 
 class TestScorecardSummary:
@@ -582,3 +583,18 @@ class TestScorecardSummary:
         )
         assert metrics["mae"] == 10.0
         assert metrics["bias"] == 0.0
+
+    @pytest.mark.offline
+    def test_pending_scorecards_are_counted_but_not_scored(self):
+        from universal_gear.core.contracts import FeedbackResult, Scorecard
+        from universal_gear.stages.monitors.scorecard import summary
+
+        pending = Scorecard(
+            decision_id=uuid4(), predictions_vs_reality=[], decision_outcome="pending"
+        )
+        metrics = summary(
+            FeedbackResult(scorecards=[pending], sources_updated=0, thresholds_adjusted=0)
+        )
+
+        assert metrics["evaluated"] == 0
+        assert metrics["pending"] == 1

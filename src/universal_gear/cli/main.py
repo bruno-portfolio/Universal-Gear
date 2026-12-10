@@ -338,6 +338,8 @@ def _stage_detail(result: object, stage: str) -> str:  # noqa: PLR0911, PLR0912
 
                 n = len(result.feedback.scorecards)
                 metrics = sc_summary(result.feedback)
+                if not metrics["evaluated"]:
+                    return f"{n} scorecards | pending"
                 hr = metrics["hit_rate"]
                 return f"{n} scorecards | hit_rate: {hr:.2f}"
     return ""
