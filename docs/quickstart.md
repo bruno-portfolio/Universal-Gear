@@ -52,10 +52,10 @@ Expected output:
 ┌──────── Universal Gear - toy pipeline ────────┐
 │ OK  Observation  90 events │ reliability: 0.91 │
 │ OK  Compression  13 states │ weekly            │
-│ OK  Hypothesis   1 hypotheses                  │
+│ OK  Hypothesis   1 hypothesis                  │
 │ OK  Simulation   baseline + 9 scenarios        │
-│ OK  Decision     1 decisions │ report           │
-│ OK  Feedback     1 scorecards │ pending          │
+│ OK  Decision     1 decision │ report           │
+│ OK  Feedback     1 scorecard │ pending         │
 └────── SUCCESS - total: 0.0s ──────────────────┘
 ```
 

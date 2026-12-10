@@ -41,6 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Docs: the tutorial's collector test runs offline with `httpx.MockTransport`, the xlsx DASHBOARD sheet is described as the export writes it, and the README sample output names `ugear run agro --sample`
 - The track record writes "1 degradation" in the singular
 - `ZScoreAnalyzerConfig.window_size` rejects values below 3, which never flagged anything (1–2) or silently used the whole series (0)
+- Stage summaries (terminal and CSV) use the singular for one item ("1 hypothesis", "1 decision", "1 scorecard")
 
 ### Added
 

@@ -297,6 +297,7 @@ def _render_decision_panels(
 
 
 def _stage_detail(result: object, stage: str) -> str:  # noqa: PLR0911, PLR0912
+    from universal_gear.cli.export import _count
     from universal_gear.core.pipeline import PipelineResult
 
     if not isinstance(result, PipelineResult):
@@ -307,7 +308,7 @@ def _stage_detail(result: object, stage: str) -> str:  # noqa: PLR0911, PLR0912
             if result.collection:
                 n = len(result.collection.events)
                 rel = result.collection.quality_report.reliability_score
-                return f"{n} events | reliability: {rel:.2f}"
+                return f"{_count(n, 'event', 'events')} | reliability: {rel:.2f}"
         case "compression":
             if result.compression:
                 n = len(result.compression.states)
@@ -316,23 +317,23 @@ def _stage_detail(result: object, stage: str) -> str:  # noqa: PLR0911, PLR0912
                     if result.compression.states
                     else "?"
                 )
-                return f"{n} states | {gran}"
+                return f"{_count(n, 'state', 'states')} | {gran}"
         case "hypothesis":
             if result.hypothesis:
                 n = len(result.hypothesis.hypotheses)
-                return f"{n} hypotheses"
+                return _count(n, "hypothesis", "hypotheses")
         case "simulation":
             if result.simulation:
                 baseline = result.simulation.baseline
                 baseline_id = baseline.scenario_id if baseline else None
                 n = sum(s.scenario_id != baseline_id for s in result.simulation.scenarios)
                 has_bl = "baseline + " if baseline else ""
-                return f"{has_bl}{n} scenarios"
+                return f"{has_bl}{_count(n, 'scenario', 'scenarios')}"
         case "decision":
             if result.decision:
                 n = len(result.decision.decisions)
                 types = {d.decision_type.value for d in result.decision.decisions}
-                return f"{n} decisions | {', '.join(types)}"
+                return f"{_count(n, 'decision', 'decisions')} | {', '.join(types)}"
         case "feedback":
             if result.feedback:
                 from universal_gear.stages.monitors.scorecard import (
@@ -342,9 +343,9 @@ def _stage_detail(result: object, stage: str) -> str:  # noqa: PLR0911, PLR0912
                 n = len(result.feedback.scorecards)
                 metrics = sc_summary(result.feedback)
                 if not metrics["evaluated"]:
-                    return f"{n} scorecards | pending"
+                    return f"{_count(n, 'scorecard', 'scorecards')} | pending"
                 hr = metrics["hit_rate"]
-                return f"{n} scorecards | hit_rate: {hr:.2f}"
+                return f"{_count(n, 'scorecard', 'scorecards')} | hit_rate: {hr:.2f}"
     return ""
 
 

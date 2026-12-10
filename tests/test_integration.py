@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from universal_gear.cli.export import export_csv
+from universal_gear.cli.export import _stage_detail_plain, export_csv
 from universal_gear.cli.main import _stage_detail
 from universal_gear.core.contracts import (
     CollectionResult,
@@ -16,7 +16,7 @@ from universal_gear.core.contracts import (
     SourceReliability,
     SourceType,
 )
-from universal_gear.core.pipeline import Pipeline
+from universal_gear.core.pipeline import Pipeline, PipelineResult
 from universal_gear.plugins.agro.action import AgroActionEmitter
 from universal_gear.plugins.agro.analyzer import AgroAnalyzer
 from universal_gear.plugins.agro.config import AgroConfig
@@ -180,6 +180,40 @@ async def test_toy_pipeline_stage_summary_counts_baseline_once():
     assert result.success is True, f"Pipeline failed: {result.error}"
     assert _stage_detail(result, "simulation") == "baseline + 9 scenarios"
     assert "simulation,OK,baseline + 9 scenarios," in export_csv(result)
+
+
+@pytest.mark.offline
+def test_stage_summary_names_one_item_in_the_singular(
+    collection_result,
+    compression_result,
+    hypothesis_result,
+    simulation_result,
+    decision_result,
+    feedback_result,
+):
+    result = PipelineResult(
+        collection=collection_result.model_copy(update={"events": collection_result.events[:1]}),
+        compression=compression_result.model_copy(update={"states": compression_result.states[:1]}),
+        hypothesis=hypothesis_result.model_copy(
+            update={"hypotheses": hypothesis_result.hypotheses[:1]}
+        ),
+        simulation=simulation_result.model_copy(
+            update={"scenarios": simulation_result.scenarios[:2]}
+        ),
+        decision=decision_result,
+        feedback=feedback_result,
+    )
+    stages = ["observation", "compression", "hypothesis", "simulation", "decision", "feedback"]
+    shared = [
+        "1 event | reliability: 0.85",
+        "1 state | weekly",
+        "1 hypothesis",
+        "baseline + 1 scenario",
+        "1 decision | alert",
+    ]
+
+    assert [_stage_detail(result, s) for s in stages] == [*shared, "1 scorecard | hit_rate: 1.00"]
+    assert [_stage_detail_plain(result, s) for s in stages] == [*shared, "1 scorecard"]
 
 
 @pytest.mark.offline

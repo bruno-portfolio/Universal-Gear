@@ -59,10 +59,10 @@ ugear run finance      # USD/BRL exchange rates from BCB
 ┌──────── Universal Gear - agro pipeline ───────┐
 │ OK  Observation  90 events │ reliability: 0.85 │
 │ OK  Compression  18 states │ weekly            │
-│ OK  Hypothesis   1 hypotheses                  │
+│ OK  Hypothesis   1 hypothesis                  │
 │ OK  Simulation   baseline + 27 scenarios       │
-│ OK  Decision     1 decisions │ report           │
-│ OK  Feedback     1 scorecards │ pending          │
+│ OK  Decision     1 decision │ report           │
+│ OK  Feedback     1 scorecard │ pending         │
 └────── SUCCESS - total: 0.0s ──────────────────┘
 ```
 

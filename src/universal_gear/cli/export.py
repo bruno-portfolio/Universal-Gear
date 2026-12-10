@@ -92,6 +92,10 @@ def export_csv(result: PipelineResult) -> str:
     return buf.getvalue()
 
 
+def _count(n: int, singular: str, plural: str) -> str:
+    return f"{n} {singular if n == 1 else plural}"
+
+
 def _stage_detail_plain(  # noqa: PLR0911
     result: PipelineResult,
     stage: str,
@@ -102,7 +106,7 @@ def _stage_detail_plain(  # noqa: PLR0911
             if result.collection:
                 n = len(result.collection.events)
                 rel = result.collection.quality_report.reliability_score
-                return f"{n} events | reliability: {rel:.2f}"
+                return f"{_count(n, 'event', 'events')} | reliability: {rel:.2f}"
         case "compression":
             if result.compression:
                 n = len(result.compression.states)
@@ -111,27 +115,27 @@ def _stage_detail_plain(  # noqa: PLR0911
                     if result.compression.states
                     else "?"
                 )
-                return f"{n} states | {gran}"
+                return f"{_count(n, 'state', 'states')} | {gran}"
         case "hypothesis":
             if result.hypothesis:
                 n = len(result.hypothesis.hypotheses)
-                return f"{n} hypotheses"
+                return _count(n, "hypothesis", "hypotheses")
         case "simulation":
             if result.simulation:
                 baseline = result.simulation.baseline
                 baseline_id = baseline.scenario_id if baseline else None
                 n = sum(s.scenario_id != baseline_id for s in result.simulation.scenarios)
                 has_bl = "baseline + " if baseline else ""
-                return f"{has_bl}{n} scenarios"
+                return f"{has_bl}{_count(n, 'scenario', 'scenarios')}"
         case "decision":
             if result.decision:
                 n = len(result.decision.decisions)
                 types = {d.decision_type.value for d in result.decision.decisions}
-                return f"{n} decisions | {', '.join(types)}"
+                return f"{_count(n, 'decision', 'decisions')} | {', '.join(types)}"
         case "feedback":
             if result.feedback:
                 n = len(result.feedback.scorecards)
-                return f"{n} scorecards"
+                return _count(n, "scorecard", "scorecards")
     return ""
 
 
