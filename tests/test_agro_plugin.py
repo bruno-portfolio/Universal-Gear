@@ -612,6 +612,17 @@ class TestAgroActionEmitter:
         assert result.decisions[0].confidence == pytest.approx(0.75)
 
     @pytest.mark.offline
+    async def test_agro_action_heuristic_weights_issue_report(self):
+        simulation = await AgroScenarioEngine(AgroModelConfig()).simulate(_make_hypothesis_result())
+
+        result = await self._make_emitter().decide(simulation)
+
+        (decision,) = result.decisions
+        assert decision.decision_type == DecisionType.REPORT
+        assert decision.title.startswith("Not enough history")
+        assert decision.confidence == 0.5
+
+    @pytest.mark.offline
     def test_margin_alert_threshold_constant(self):
         assert MARGIN_ALERT_THRESHOLD_PCT == 5.0
 

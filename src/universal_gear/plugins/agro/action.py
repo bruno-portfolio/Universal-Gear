@@ -17,7 +17,13 @@ from universal_gear.core.contracts import (
 )
 from universal_gear.core.interfaces import BaseDecider
 from universal_gear.core.registry import register_action
-from universal_gear.plugins.agro.config import MARGIN_ALERT_THRESHOLD_PCT, AgroConfig
+from universal_gear.plugins.agro.config import (
+    HEURISTIC_WEIGHTS,
+    MARGIN_ALERT_THRESHOLD_PCT,
+    MIN_CHANGES,
+    MOVE_HORIZON_PERIODS,
+    AgroConfig,
+)
 
 EXPIRY_DAYS = 14
 MIN_PROBABILITY = 0.3
@@ -34,6 +40,9 @@ class AgroActionEmitter(BaseDecider[AgroConfig]):
     """Emits commercialisation alerts based on agro scenario analysis."""
 
     async def decide(self, simulation: SimulationResult) -> DecisionResult:
+        if any(s.probability_method == HEURISTIC_WEIGHTS for s in simulation.scenarios):
+            return DecisionResult(decisions=[self._build_unmeasured_report(simulation)])
+
         decisions: list[DecisionObject] = []
 
         upside_scenarios = self._filter_upside(simulation)
@@ -181,6 +190,37 @@ class AgroActionEmitter(BaseDecider[AgroConfig]):
             cost_of_error=CostOfError(
                 false_positive="Report generated unnecessarily",
                 false_negative="Missed subtle market signal",
+            ),
+            source_scenarios=[s.scenario_id for s in simulation.scenarios],
+        )
+
+    def _build_unmeasured_report(self, simulation: SimulationResult) -> DecisionObject:
+        """Report issued instead of acting when scenario probabilities are heuristic grid weights.
+
+        Its confidence is 0.5, the convention the analyzers use for a normal-range hypothesis with
+        too few states to measure.
+        """
+        needed = MIN_CHANGES + MOVE_HORIZON_PERIODS
+        return DecisionObject(
+            decision_type=DecisionType.REPORT,
+            title=f"Not enough history to measure {self.config.commodity} moves",
+            recommendation=(
+                f"The model received fewer than {needed} weekly states of price history, "
+                "so scenario probabilities are heuristic grid weights instead of measured "
+                "frequencies. No decision is taken on them. Collect a longer window."
+            ),
+            drivers=[
+                DecisionDriver(
+                    name="history_length",
+                    weight=1.0,
+                    description=f"fewer than {needed} weekly states of price history",
+                ),
+            ],
+            confidence=0.5,
+            risk_level=RiskLevel.LOW,
+            cost_of_error=CostOfError(
+                false_positive="Report generated unnecessarily",
+                false_negative="A move goes unflagged while the history is short",
             ),
             source_scenarios=[s.scenario_id for s in simulation.scenarios],
         )

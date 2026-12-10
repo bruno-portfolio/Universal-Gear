@@ -17,7 +17,13 @@ from universal_gear.core.contracts import (
 )
 from universal_gear.core.interfaces import BaseDecider
 from universal_gear.core.registry import register_action
-from universal_gear.plugins.finance.config import EXCHANGE_ALERT_THRESHOLD_PCT, FinanceConfig
+from universal_gear.plugins.finance.config import (
+    EXCHANGE_ALERT_THRESHOLD_PCT,
+    HEURISTIC_WEIGHTS,
+    MIN_CHANGES,
+    MOVE_HORIZON_PERIODS,
+    FinanceConfig,
+)
 
 EXPIRY_DAYS = 14
 MIN_PROBABILITY = 0.3
@@ -34,6 +40,9 @@ class FinanceActionEmitter(BaseDecider[FinanceConfig]):
     """Emits hedge recommendations, exposure alerts, and cost impact warnings."""
 
     async def decide(self, simulation: SimulationResult) -> DecisionResult:
+        if any(s.probability_method == HEURISTIC_WEIGHTS for s in simulation.scenarios):
+            return DecisionResult(decisions=[self._build_unmeasured_report(simulation)])
+
         decisions: list[DecisionObject] = []
 
         upside = self._filter_usd_strengthens(simulation)
@@ -256,6 +265,37 @@ class FinanceActionEmitter(BaseDecider[FinanceConfig]):
             cost_of_error=CostOfError(
                 false_positive="Report generated unnecessarily",
                 false_negative="Missed subtle macro signal",
+            ),
+            source_scenarios=[s.scenario_id for s in simulation.scenarios],
+        )
+
+    def _build_unmeasured_report(self, simulation: SimulationResult) -> DecisionObject:
+        """Report issued instead of acting when scenario probabilities are heuristic grid weights.
+
+        Its confidence is 0.5, the convention the analyzers use for a normal-range hypothesis with
+        too few states to measure.
+        """
+        needed = MIN_CHANGES + MOVE_HORIZON_PERIODS
+        return DecisionObject(
+            decision_type=DecisionType.REPORT,
+            title="Not enough history to measure USD/BRL moves",
+            recommendation=(
+                f"The model received fewer than {needed} weekly states of exchange rate history, "
+                "so scenario probabilities are heuristic grid weights instead of measured "
+                "frequencies. No decision is taken on them. Collect a longer window."
+            ),
+            drivers=[
+                DecisionDriver(
+                    name="history_length",
+                    weight=1.0,
+                    description=f"fewer than {needed} weekly states of exchange rate history",
+                ),
+            ],
+            confidence=0.5,
+            risk_level=RiskLevel.LOW,
+            cost_of_error=CostOfError(
+                false_positive="Report generated unnecessarily",
+                false_negative="A move goes unflagged while the history is short",
             ),
             source_scenarios=[s.scenario_id for s in simulation.scenarios],
         )

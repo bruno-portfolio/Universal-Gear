@@ -508,7 +508,7 @@ Produces actionable decision objects from scenario analysis.
 | `source_scenarios` | `list[UUID]` | required |
 | `created_at` | `datetime` | auto `utcnow` |
 
-Built-in actions act when the scenarios moving the same way add up to the minimum probability, and `confidence` is the probability of that move; in `conditional_alert`, whose condition is the scenario's own spread, it is the probability of a move at least that large. A no-action decision reports the probability that no actionable move happens.
+Built-in actions act when the scenarios moving the same way add up to the minimum probability, and `confidence` is the probability of that move; in `conditional_alert`, whose condition is the scenario's own spread, it is the probability of a move at least that large. A no-action decision reports the probability that no actionable move happens. `agro` and `finance` issue a single report instead of acting when the scenario probabilities are heuristic grid weights.
 
 **DecisionResult** -- Full output of the Decision stage.
 

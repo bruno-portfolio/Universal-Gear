@@ -59,6 +59,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The track record shows pending decisions instead of a hit rate when no outcome was observed
 - Docs no longer promise entry-point discovery of external plugins, which was never implemented, and the empty `universal_gear.collectors` entry-point table is removed from `pyproject.toml`
 - `agro` and `finance` scenario probabilities are the historical frequency of centered two-week changes of the observed series (`historical_frequency_centered`): they measure how large moves have been, not their direction; with fewer than 8 changes the heuristic grid weights stay (`inverse_distance_to_baseline`)
+- `agro` and `finance` actions issue a report instead of acting when scenario probabilities are heuristic grid weights (history shorter than 10 weekly states)
 
 ## [0.2.0] - 2026-02-08
 
