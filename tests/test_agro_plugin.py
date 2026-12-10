@@ -189,6 +189,25 @@ class TestAgroAnalyzer:
         assert "above recent mean" in deviations[0].statement
 
     @pytest.mark.offline
+    async def test_below_mean_hypothesis_is_confirmed_only_by_a_drop(self):
+        analyzer = self._make_analyzer()
+        compression = _make_compression([100.0, 102.0, 98.0, 101.0, 50.0])
+
+        result = await analyzer.analyze(compression)
+        (hypothesis,) = [h for h in result.hypotheses if "below" in h.statement]
+
+        assert hypothesis.evaluate({"price_deviation_std": -2.0}) == HypothesisStatus.CONFIRMED
+        assert hypothesis.evaluate({"price_deviation_std": 1.2}) == HypothesisStatus.PENDING
+
+    @pytest.mark.offline
+    async def test_normal_range_hypothesis_is_rejected_by_a_drop(self):
+        analyzer = self._make_analyzer()
+        result = await analyzer.analyze(_make_compression([100.0, 101.0]))
+
+        (hypothesis,) = result.hypotheses
+        assert hypothesis.evaluate({"price_deviation_std": -2.0}) == HypothesisStatus.REJECTED
+
+    @pytest.mark.offline
     async def test_check_price_trend_rising(self):
         """Consistently rising prices over last 3 periods should be detected."""
         analyzer = self._make_analyzer()

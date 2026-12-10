@@ -90,6 +90,12 @@ class FinanceAnalyzer(BaseAnalyzer[FinanceConfig]):
                     threshold=ZSCORE_ANOMALY_THRESHOLD,
                     description="Exchange rate breaks out of normal range",
                 ),
+                ValidationCriterion(
+                    metric="exchange_rate_zscore",
+                    operator="lt",
+                    threshold=-ZSCORE_ANOMALY_THRESHOLD,
+                    description="Exchange rate breaks out of normal range",
+                ),
             ],
             competing_hypotheses=["calm_before_storm", "structural_stability"],
             source_states=source_ids,
@@ -134,7 +140,9 @@ class FinanceAnalyzer(BaseAnalyzer[FinanceConfig]):
                     ValidationCriterion(
                         metric="exchange_rate_zscore",
                         operator="gt" if zscore > 0 else "lt",
-                        threshold=ZSCORE_ANOMALY_THRESHOLD,
+                        threshold=ZSCORE_ANOMALY_THRESHOLD
+                        if zscore > 0
+                        else -ZSCORE_ANOMALY_THRESHOLD,
                         description=(
                             f"Exchange rate deviation persists beyond "
                             f"{ZSCORE_ANOMALY_THRESHOLD} std devs"

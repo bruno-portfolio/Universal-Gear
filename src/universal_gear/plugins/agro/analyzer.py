@@ -88,6 +88,12 @@ class AgroAnalyzer(BaseAnalyzer[AgroConfig]):
                     threshold=DEVIATION_THRESHOLD,
                     description="Price breaks out of its recent range",
                 ),
+                ValidationCriterion(
+                    metric="price_deviation_std",
+                    operator="lt",
+                    threshold=-DEVIATION_THRESHOLD,
+                    description="Price breaks out of its recent range",
+                ),
             ],
             competing_hypotheses=["delayed_reaction", "new_equilibrium"],
             source_states=source_ids,
@@ -133,7 +139,7 @@ class AgroAnalyzer(BaseAnalyzer[AgroConfig]):
                     ValidationCriterion(
                         metric="price_deviation_std",
                         operator="gt" if deviation > 0 else "lt",
-                        threshold=DEVIATION_THRESHOLD,
+                        threshold=DEVIATION_THRESHOLD if deviation > 0 else -DEVIATION_THRESHOLD,
                         description=(
                             f"Price deviation persists beyond {DEVIATION_THRESHOLD} std devs"
                         ),

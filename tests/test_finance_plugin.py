@@ -179,6 +179,23 @@ class TestFinanceAnalyzer:
         assert anomaly == []
 
     @pytest.mark.offline
+    async def test_below_mean_hypothesis_is_confirmed_only_by_a_drop(self):
+        analyzer = self._make_analyzer()
+        result = await analyzer.analyze(_make_compression([5.50, 5.52, 5.48, 5.51, 4.0]))
+        (hypothesis,) = [h for h in result.hypotheses if "below" in h.statement]
+
+        assert hypothesis.evaluate({"exchange_rate_zscore": -2.5}) == HypothesisStatus.CONFIRMED
+        assert hypothesis.evaluate({"exchange_rate_zscore": 1.2}) == HypothesisStatus.PENDING
+
+    @pytest.mark.offline
+    async def test_normal_range_hypothesis_is_rejected_by_a_drop(self):
+        analyzer = self._make_analyzer()
+        result = await analyzer.analyze(_make_compression([5.5, 5.6]))
+
+        (hypothesis,) = result.hypotheses
+        assert hypothesis.evaluate({"exchange_rate_zscore": -2.5}) == HypothesisStatus.REJECTED
+
+    @pytest.mark.offline
     async def test_detects_exchange_anomaly_above(self):
         analyzer = self._make_analyzer()
         # Small variance in history, then a big spike
@@ -455,6 +472,27 @@ class TestFinanceActionEmitter:
         alerts = [d for d in result.decisions if d.decision_type == DecisionType.ALERT]
         assert len(alerts) == 2
         assert all(d.confidence == pytest.approx(0.3) for d in alerts)
+
+    @pytest.mark.offline
+    async def test_falling_cost_warning_holds_only_for_a_fall(self):
+        emitter = self._make_emitter()
+        sim = self._make_simulation(
+            baseline_rate=5.75,
+            scenario_rates=[
+                ("down-a", 5.0, 0.2, RiskLevel.HIGH),
+                ("down-b", 4.9, 0.2, RiskLevel.HIGH),
+                ("flat", 5.75, 0.6, RiskLevel.LOW),
+            ],
+        )
+
+        result = await emitter.decide(sim)
+        warnings = [d for d in result.decisions if d.decision_type == DecisionType.TRIGGER]
+
+        assert len(warnings) == 2
+        for warning in warnings:
+            (condition,) = warning.conditions
+            assert condition.holds(-6.0)
+            assert not condition.holds(0.0)
 
     @pytest.mark.offline
     def test_exchange_alert_threshold_constant(self):

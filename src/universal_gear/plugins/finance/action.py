@@ -216,7 +216,9 @@ class FinanceActionEmitter(BaseDecider[FinanceConfig]):
                     description="Cost index deviation exceeds threshold",
                     metric="cost_index_deviation_pct",
                     operator="gt" if impact_pct > 0 else "lt",
-                    threshold=EXCHANGE_ALERT_THRESHOLD_PCT,
+                    threshold=EXCHANGE_ALERT_THRESHOLD_PCT
+                    if impact_pct > 0
+                    else -EXCHANGE_ALERT_THRESHOLD_PCT,
                     window=f"{EXPIRY_DAYS} days",
                 ),
             ],
