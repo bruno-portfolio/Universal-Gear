@@ -179,7 +179,7 @@ class TestFinanceConfig:
     @pytest.mark.offline
     def test_default_indicators(self):
         cfg = FinanceConfig()
-        assert cfg.indicators == ["usd_brl"]
+        assert cfg.indicators == ["usd_brl", "selic"]
 
     @pytest.mark.offline
     def test_default_currency(self):
@@ -296,6 +296,25 @@ class TestFinanceAnalyzer:
         (hypothesis,) = result.hypotheses
         assert hypothesis.confidence == 0.5
         assert "Too few states to measure" in hypothesis.rationale
+
+    @pytest.mark.offline
+    async def test_normal_range_rationale_counts_weeks_not_states(self):
+        analyzer = self._make_analyzer()
+        rates = [5.50, 5.52, 5.48, 5.51, 5.49]
+        states = [
+            _make_state(value, signal_name=name, week_offset=week)
+            for week, rate in enumerate(rates)
+            for name, value in (("exchange_rate", rate), ("selic_rate", 13.75))
+        ]
+        compression = CompressionResult(
+            states=states, records_consumed=len(states), records_produced=len(states)
+        )
+
+        result = await analyzer.analyze(compression)
+
+        (hypothesis,) = result.hypotheses
+        assert len(compression.states) == 10
+        assert "detected across 5 weeks." in hypothesis.rationale
 
     @pytest.mark.offline
     async def test_detects_exchange_anomaly_above(self):
@@ -975,6 +994,42 @@ class TestFinanceCoherenceImprovements:
         assumptions = {a.variable: a.assumed_value for a in baseline.assumptions}
         assert assumptions["exchange_rate"] == pytest.approx(5.24)
         assert assumptions["selic_rate"] == pytest.approx(14.75)
+
+    @pytest.mark.offline
+    async def test_baseline_labels_levels_from_context_as_observed(self):
+        engine = FinanceScenarioEngine(config=FinanceModelConfig())
+        hr = _history_result({}, {"exchange_rate": 5.24, "selic_rate": 14.75})
+
+        result = await engine.simulate(hr)
+
+        labels = {a.variable: a.justification for a in result.baseline.assumptions}
+        assert labels == {
+            "exchange_rate": "Observed exchange rate",
+            "selic_rate": "Observed SELIC rate",
+        }
+
+    @pytest.mark.offline
+    async def test_baseline_labels_selic_not_collected_as_configured(self):
+        engine = FinanceScenarioEngine(config=FinanceModelConfig())
+        hr = _history_result({}, {"exchange_rate": 5.24})
+
+        result = await engine.simulate(hr)
+
+        labels = {a.variable: a.justification for a in result.baseline.assumptions}
+        assert labels == {
+            "exchange_rate": "Observed exchange rate",
+            "selic_rate": "Configured SELIC rate (not collected)",
+        }
+        assert "Current" not in result.baseline.description
+
+    @pytest.mark.offline
+    async def test_baseline_labels_exchange_not_collected_as_configured(self):
+        engine = FinanceScenarioEngine(config=FinanceModelConfig())
+
+        result = await engine.simulate(_history_result({}, {"selic_rate": 14.75}))
+
+        labels = {a.variable: a.justification for a in result.baseline.assumptions}
+        assert labels["exchange_rate"] == "Configured exchange rate (not collected)"
 
     @pytest.mark.offline
     async def test_model_uses_default_baseline_without_context(self):

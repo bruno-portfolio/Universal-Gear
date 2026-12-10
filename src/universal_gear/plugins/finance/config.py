@@ -19,7 +19,7 @@ class FinanceConfig(BaseModel):
     """Shared configuration for all finance pipeline stages."""
 
     indicators: list[str] = Field(
-        default_factory=lambda: ["usd_brl"],
+        default_factory=lambda: ["usd_brl", "selic"],
     )
     date_start: str = Field(default_factory=lambda: _days_ago(182))
     date_end: str = Field(default_factory=_today)

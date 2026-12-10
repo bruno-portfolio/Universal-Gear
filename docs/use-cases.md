@@ -60,7 +60,7 @@ ugear run finance
 
 The `finance` pipeline applies the same six-stage logic to macroeconomic data:
 
-- **Observation** -- Collects exchange rates, interest rate decisions, and inflation indices from official sources.
+- **Observation** -- Collects the USD/BRL exchange rate (PTAX) and the SELIC target rate from the BCB; IPCA inflation can be added to `FinanceConfig.indicators`.
 - **Compression** -- Normalizes heterogeneous indicators into comparable time windows.
 - **Hypothesis** -- Detects anomalies such as "USD/BRL moved 2.3 standard deviations above its 30-day mean" and frames them as testable claims.
 - **Simulation** -- Projects scenarios by combining rate paths, inflation assumptions, and fiscal policy variables. Each scenario gets a probability and a risk level.

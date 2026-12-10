@@ -50,7 +50,7 @@ Nenhum estágio finge ser perfeito. Cada um carrega suas limitações adiante, p
 pip install universal-gear
 ugear run toy          # teste agora -- offline, sem configuração
 ugear run agro         # dados reais de preço de soja do Brasil
-ugear run finance      # taxas de câmbio USD/BRL do BCB
+ugear run finance      # câmbio USD/BRL e SELIC do BCB
 ```
 
 `ugear run agro --sample` roda o pipeline agro offline com os dados de amostra inclusos, e a saída fica assim:

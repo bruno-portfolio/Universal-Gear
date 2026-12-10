@@ -92,12 +92,13 @@ class FinanceAnalyzer(BaseAnalyzer[FinanceConfig]):
             if scored
             else "Too few states to measure how often USD/BRL stays within its normal range."
         )
+        weeks = len({s.period_start for s in states})
 
         return Hypothesis(
             statement=f"USD/BRL within normal range ({summary})",
             rationale=(
                 f"No anomalies, trends, or volatility spikes detected "
-                f"across {len(states)} weekly states. {coverage}"
+                f"across {weeks} weeks. {coverage}"
             ),
             status=HypothesisStatus.PENDING,
             confidence=round(confidence, 4),

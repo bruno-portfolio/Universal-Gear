@@ -62,7 +62,7 @@ ugear run finance
 
 O pipeline `finance` aplica a mesma lógica de seis etapas a dados macroeconômicos:
 
-- **Observation** -- Coleta taxas de câmbio, decisões de taxa de juros e índices de inflação de fontes oficiais.
+- **Observation** -- Coleta a taxa de câmbio USD/BRL (PTAX) e a meta da SELIC do BCB; a inflação pelo IPCA pode ser adicionada em `FinanceConfig.indicators`.
 - **Compression** -- Normaliza indicadores heterogêneos em janelas de tempo comparáveis.
 - **Hypothesis** -- Detecta anomalias como "USD/BRL se moveu 2.3 desvios padrão acima da média de 30 dias" e as enquadra como afirmações testáveis.
 - **Simulation** -- Projeta cenários combinando trajetórias de taxa, premissas de inflação e variáveis de política fiscal. Cada cenário recebe uma probabilidade e um nível de risco.

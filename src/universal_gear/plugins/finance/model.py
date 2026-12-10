@@ -73,7 +73,9 @@ class FinanceScenarioEngine(BaseSimulator[FinanceModelConfig]):
         exchange_changes = self._changes(hypotheses.history, "exchange_rate")
         selic_changes = self._changes(hypotheses.history, "selic_rate")
         scenarios = self._build_scenarios(source_ids, exchange_changes, selic_changes)
-        baseline = self._build_baseline(source_ids, exchange_changes, selic_changes)
+        baseline = self._build_baseline(
+            source_ids, exchange_changes, selic_changes, hypotheses.context
+        )
 
         return SimulationResult(
             scenarios=[baseline, *scenarios],
@@ -138,7 +140,11 @@ class FinanceScenarioEngine(BaseSimulator[FinanceModelConfig]):
         return scenarios
 
     def _build_baseline(
-        self, source_ids: list[UUID], exchange_changes: list[float], selic_changes: list[float]
+        self,
+        source_ids: list[UUID],
+        exchange_changes: list[float],
+        selic_changes: list[float],
+        context: dict[str, float],
     ) -> Scenario:
         exchange = self.config.baseline_exchange
         selic = self.config.baseline_selic
@@ -148,17 +154,17 @@ class FinanceScenarioEngine(BaseSimulator[FinanceModelConfig]):
 
         return Scenario(
             name="baseline (status quo)",
-            description=(f"Current levels: USD/BRL {exchange:.2f}, SELIC {selic:.2f}% p.a."),
+            description=(f"Baseline levels: USD/BRL {exchange:.2f}, SELIC {selic:.2f}% p.a."),
             assumptions=[
                 Assumption(
                     variable="exchange_rate",
                     assumed_value=exchange,
-                    justification="Current exchange rate level",
+                    justification=_baseline_source("exchange_rate" in context, "exchange rate"),
                 ),
                 Assumption(
                     variable="selic_rate",
                     assumed_value=selic,
-                    justification="Current SELIC target rate",
+                    justification=_baseline_source("selic_rate" in context, "SELIC rate"),
                 ),
             ],
             projected_outcome={
@@ -307,3 +313,7 @@ class FinanceScenarioEngine(BaseSimulator[FinanceModelConfig]):
         if deviation_pct > RISK_MEDIUM_PCT:
             return RiskLevel.MEDIUM
         return RiskLevel.LOW
+
+
+def _baseline_source(observed: bool, level: str) -> str:
+    return f"Observed {level}" if observed else f"Configured {level} (not collected)"

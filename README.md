@@ -50,7 +50,7 @@ No stage pretends to be perfect. Each one carries its limitations forward so you
 pip install universal-gear
 ugear run toy          # try it now -- offline, no setup needed
 ugear run agro         # real soy price data from Brazil
-ugear run finance      # USD/BRL exchange rates from BCB
+ugear run finance      # USD/BRL exchange rate and SELIC from BCB
 ```
 
 `ugear run agro --sample` runs the agro pipeline offline on the bundled sample data and prints:

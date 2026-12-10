@@ -47,6 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `ugear run agro` works with agrobr 2.x: the collector no longer passes the private `_moeda` argument that agrobr 2.0 removed, which made every live run stop at the observation stage; the unused `AgroConfig.currency` field is removed (configs that still set it keep loading)
 - The `agro` downside alert no longer requires a medium-risk scenario, which no scenario of the default grid reaches
 - The `agro` commercialisation opportunity recommends holding volume to forward sell or fix at the projected level instead of fixing the price now, and its costs of error describe that position (volume left unpriced if the rise does not come, the rise given up if sold or fixed at the baseline)
+- The `finance` baseline labels a SELIC or exchange rate that was not collected as configured instead of current, and the normal-range rationale counts weeks instead of states
 
 ### Added
 
@@ -65,6 +66,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking:** `FinanceModelConfig.exchange_scenarios` and `selic_scenarios` (absolute levels) are replaced by `exchange_moves_pct` (percent of the observed rate, default −12.5/−7.5/0/+7.5/+12.5) and `selic_moves_pp` (percentage points of the baseline target, default −1/0/+1), so the grid follows the observed levels; the old names are rejected
 - The minimum probability to act is set per decision type in `FinanceConfig` (hedge 0.15, exposure alert 0.05, cost warning 0.05) and `AgroConfig` (opportunity 0.15, downside 0.15) instead of a fixed 0.3
 - `agro` and `finance` collect 26 weeks by default (was 90 days), so scenario probabilities rest on about 24 two-week changes; the bundled `finance` sample covers April–September 2026
+- `finance` collects SELIC (SGS 432) by default
 
 ## [0.2.0] - 2026-02-08
 
