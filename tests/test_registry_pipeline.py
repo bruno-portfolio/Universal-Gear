@@ -22,10 +22,7 @@ from universal_gear.core.registry import (
     register_processor,
 )
 from universal_gear.stages.actions.alert import AlertConfig, ConditionalAlertEmitter
-from universal_gear.stages.analyzers.seasonal import (
-    SeasonalAnalyzerConfig,
-    SeasonalAnomalyDetector,
-)
+from universal_gear.stages.analyzers.zscore import ZScoreAnalyzerConfig, ZScoreDetector
 from universal_gear.stages.collectors.synthetic import (
     SyntheticCollector,
     SyntheticCollectorConfig,
@@ -189,7 +186,7 @@ def _build_pipeline(
     return Pipeline(
         collector=SyntheticCollector(collector_config or SyntheticCollectorConfig()),
         processor=AggregatorProcessor(AggregatorConfig()),
-        analyzer=SeasonalAnomalyDetector(SeasonalAnalyzerConfig()),
+        analyzer=ZScoreDetector(ZScoreAnalyzerConfig()),
         model=ConditionalScenarioEngine(ConditionalModelConfig()),
         action=ConditionalAlertEmitter(AlertConfig()),
         monitor=BacktestMonitor(BacktestConfig()),
@@ -261,7 +258,7 @@ class TestPipeline:
         pipe = Pipeline(
             collector=_FailingCollector(),
             processor=AggregatorProcessor(AggregatorConfig()),
-            analyzer=SeasonalAnomalyDetector(SeasonalAnalyzerConfig()),
+            analyzer=ZScoreDetector(ZScoreAnalyzerConfig()),
             model=ConditionalScenarioEngine(ConditionalModelConfig()),
             action=ConditionalAlertEmitter(AlertConfig()),
             monitor=BacktestMonitor(BacktestConfig()),
@@ -282,7 +279,7 @@ class TestPipeline:
         pipe = Pipeline(
             collector=_FailingCollector(),
             processor=AggregatorProcessor(AggregatorConfig()),
-            analyzer=SeasonalAnomalyDetector(SeasonalAnalyzerConfig()),
+            analyzer=ZScoreDetector(ZScoreAnalyzerConfig()),
             model=ConditionalScenarioEngine(ConditionalModelConfig()),
             action=ConditionalAlertEmitter(AlertConfig()),
             monitor=BacktestMonitor(BacktestConfig()),

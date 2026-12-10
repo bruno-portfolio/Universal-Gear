@@ -19,10 +19,11 @@ from universal_gear.core.contracts import (
 )
 from universal_gear.stages.actions.alert import AlertConfig, ConditionalAlertEmitter
 from universal_gear.stages.analyzers.seasonal import (
-    MIN_PERIODS_FOR_BASELINE,
+    MIN_CYCLES_FOR_BASELINE,
     SeasonalAnalyzerConfig,
     SeasonalAnomalyDetector,
 )
+from universal_gear.stages.analyzers.zscore import ZScoreAnalyzerConfig, ZScoreDetector
 from universal_gear.stages.collectors.synthetic import (
     SyntheticCollector,
     SyntheticCollectorConfig,
@@ -84,7 +85,7 @@ async def _run_pipeline_up_to_simulation() -> SimulationResult:
     processor = AggregatorProcessor(AggregatorConfig(domain="test"))
     compression = await processor.process(collection)
 
-    analyzer = SeasonalAnomalyDetector(SeasonalAnalyzerConfig())
+    analyzer = ZScoreDetector(ZScoreAnalyzerConfig())
     hypotheses = await analyzer.analyze(compression)
 
     engine = ConditionalScenarioEngine(ConditionalModelConfig())
@@ -222,39 +223,39 @@ class TestSeasonalAnomalyDetector:
     """Tests for SeasonalAnomalyDetector (stages.analyzers.seasonal)."""
 
     @pytest.mark.offline
-    async def test_detects_anomaly_with_high_deviation(self):
-        prices = [100.0, 101.0, 99.0, 100.5, 200.0]
-        states = _make_market_states(5, price_values=prices)
-        compression = _compression_from_states(states)
-
-        analyzer = SeasonalAnomalyDetector(SeasonalAnalyzerConfig())
-        result = await analyzer.analyze(compression)
-
-        assert len(result.hypotheses) >= 1
-        assert "above" in result.hypotheses[0].statement.lower()
-
-    @pytest.mark.offline
-    async def test_returns_no_hypotheses_for_normal_data(self):
-        prices = [100.0, 100.1, 99.9, 100.0, 100.05]
-        states = _make_market_states(5, price_values=prices)
-        compression = _compression_from_states(states)
-
-        analyzer = SeasonalAnomalyDetector(SeasonalAnalyzerConfig())
-        result = await analyzer.analyze(compression)
-
-        assert len(result.hypotheses) == 0
-
-    @pytest.mark.offline
-    async def test_needs_minimum_periods_for_baseline(self):
-        prices = [100.0, 200.0, 300.0]
-        assert len(prices) < MIN_PERIODS_FOR_BASELINE
+    async def test_detects_anomaly_against_the_same_phase(self):
+        prices = [100.0, 130.0, 101.0, 129.0, 99.0, 131.0, 100.5, 130.5, 160.0]
         states = _make_market_states(len(prices), price_values=prices)
         compression = _compression_from_states(states)
 
-        analyzer = SeasonalAnomalyDetector(SeasonalAnalyzerConfig())
+        analyzer = SeasonalAnomalyDetector(SeasonalAnalyzerConfig(cycle_periods=2))
         result = await analyzer.analyze(compression)
 
-        assert len(result.hypotheses) == 0
+        assert len(result.hypotheses) == 1
+        assert "above" in result.hypotheses[0].statement.lower()
+
+    @pytest.mark.offline
+    async def test_value_normal_for_its_phase_is_not_flagged(self):
+        cycle = [100.0, 101.0, 99.0, 100.0, 102.0, 98.0, 100.0]
+        prices = [p for peak in [298.0, 301.0, 302.0, 300.0] for p in [*cycle, peak]]
+        states = _make_market_states(len(prices), price_values=prices)
+        compression = _compression_from_states(states)
+
+        analyzer = SeasonalAnomalyDetector(SeasonalAnalyzerConfig(cycle_periods=8))
+        result = await analyzer.analyze(compression)
+
+        assert result.hypotheses == []
+
+    @pytest.mark.offline
+    async def test_needs_minimum_cycles_for_baseline(self):
+        prices = [*[100.0, 130.0] * (MIN_CYCLES_FOR_BASELINE - 1), 200.0]
+        states = _make_market_states(len(prices), price_values=prices)
+        compression = _compression_from_states(states)
+
+        analyzer = SeasonalAnomalyDetector(SeasonalAnalyzerConfig(cycle_periods=2))
+        result = await analyzer.analyze(compression)
+
+        assert result.hypotheses == []
 
     @pytest.mark.offline
     async def test_states_analyzed_count(self, compression_result):

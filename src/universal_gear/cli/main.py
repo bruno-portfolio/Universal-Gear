@@ -37,9 +37,9 @@ def _run_toy_pipeline(
         AlertConfig,
         ConditionalAlertEmitter,
     )
-    from universal_gear.stages.analyzers.seasonal import (
-        SeasonalAnalyzerConfig,
-        SeasonalAnomalyDetector,
+    from universal_gear.stages.analyzers.zscore import (
+        ZScoreAnalyzerConfig,
+        ZScoreDetector,
     )
     from universal_gear.stages.collectors.synthetic import (
         SyntheticCollector,
@@ -63,7 +63,7 @@ def _run_toy_pipeline(
     pipeline = Pipeline(
         collector=SyntheticCollector(SyntheticCollectorConfig()),
         processor=AggregatorProcessor(AggregatorConfig(domain="toy")),
-        analyzer=SeasonalAnomalyDetector(SeasonalAnalyzerConfig()),
+        analyzer=ZScoreDetector(ZScoreAnalyzerConfig()),
         model=ConditionalScenarioEngine(ConditionalModelConfig()),
         action=ConditionalAlertEmitter(AlertConfig()),
         monitor=BacktestMonitor(BacktestConfig()),

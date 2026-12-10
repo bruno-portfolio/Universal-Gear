@@ -1,4 +1,4 @@
-"""Seasonal anomaly detector — compares current values against historical seasonal baseline."""
+"""Seasonal anomaly detector — compares current values with the same phase of past cycles."""
 
 from __future__ import annotations
 
@@ -21,13 +21,13 @@ from universal_gear.core.registry import register_analyzer
 DEFAULT_CYCLE_PERIODS = 12
 DEFAULT_DEVIATION_THRESHOLD = 2.0
 HYPOTHESIS_VALIDITY_DAYS = 30
-MIN_PERIODS_FOR_BASELINE = 4
+MIN_CYCLES_FOR_BASELINE = 3
 
 
 class SeasonalAnalyzerConfig(BaseModel):
     """Configuration for seasonal anomaly detection."""
 
-    cycle_periods: int = DEFAULT_CYCLE_PERIODS
+    cycle_periods: int = Field(default=DEFAULT_CYCLE_PERIODS, ge=1)
     deviation_threshold: float = DEFAULT_DEVIATION_THRESHOLD
     signals_to_watch: list[str] = Field(default_factory=lambda: ["price"])
     validity_days: int = HYPOTHESIS_VALIDITY_DAYS
@@ -35,7 +35,12 @@ class SeasonalAnalyzerConfig(BaseModel):
 
 @register_analyzer("seasonal")
 class SeasonalAnomalyDetector(BaseAnalyzer[SeasonalAnalyzerConfig]):
-    """Detects deviations from historical seasonal patterns."""
+    """Detects deviations from historical seasonal patterns.
+
+    The baseline is the values one, two, three... cycles (``cycle_periods``) before the current
+    one, so a value normal for its time of year is not flagged; at least
+    ``MIN_CYCLES_FOR_BASELINE`` past cycles are needed, otherwise no hypothesis is produced.
+    """
 
     async def analyze(self, compression: CompressionResult) -> HypothesisResult:
         hypotheses: list[Hypothesis] = []
@@ -51,17 +56,18 @@ class SeasonalAnomalyDetector(BaseAnalyzer[SeasonalAnalyzerConfig]):
 
     def _analyze_signal(self, states: list[MarketState], signal_name: str) -> list[Hypothesis]:
         values = self._extract_signal(states, signal_name)
-        if len(values) < MIN_PERIODS_FOR_BASELINE:
+        cycle = self.config.cycle_periods
+        same_phase = np.array(values[-1 - cycle :: -cycle])
+        if len(same_phase) < MIN_CYCLES_FOR_BASELINE:
             return []
 
-        arr = np.array(values)
-        mean = float(np.mean(arr[:-1]))
-        std = float(np.std(arr[:-1]))
+        mean = float(np.mean(same_phase))
+        std = float(np.std(same_phase, ddof=1))
 
         if std == 0:
             return []
 
-        current = arr[-1]
+        current = values[-1]
         deviation = abs(current - mean) / std
 
         if deviation < self.config.deviation_threshold:
@@ -78,7 +84,8 @@ class SeasonalAnomalyDetector(BaseAnalyzer[SeasonalAnalyzerConfig]):
                 ),
                 rationale=(
                     f"Current value {current:.2f} vs seasonal mean {mean:.2f} "
-                    f"(std {std:.2f}). Deviation of {deviation:.1f} standard deviations "
+                    f"(std {std:.2f}) of the same phase in the last {len(same_phase)} cycles "
+                    f"of {cycle} periods. Deviation of {deviation:.1f} standard deviations "
                     f"exceeds threshold {self.config.deviation_threshold}."
                 ),
                 status=HypothesisStatus.PENDING,

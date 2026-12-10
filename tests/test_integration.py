@@ -22,10 +22,7 @@ from universal_gear.plugins.agro.model import AgroModelConfig, AgroScenarioEngin
 from universal_gear.plugins.agro.monitor import AgroMonitor
 from universal_gear.plugins.agro.processor import AgroProcessor
 from universal_gear.stages.actions.alert import AlertConfig, ConditionalAlertEmitter
-from universal_gear.stages.analyzers.seasonal import (
-    SeasonalAnalyzerConfig,
-    SeasonalAnomalyDetector,
-)
+from universal_gear.stages.analyzers.zscore import ZScoreAnalyzerConfig, ZScoreDetector
 from universal_gear.stages.collectors.synthetic import (
     SyntheticCollector,
     SyntheticCollectorConfig,
@@ -46,7 +43,7 @@ def _build_toy_pipeline() -> Pipeline:
     return Pipeline(
         collector=SyntheticCollector(SyntheticCollectorConfig()),
         processor=AggregatorProcessor(AggregatorConfig()),
-        analyzer=SeasonalAnomalyDetector(SeasonalAnalyzerConfig()),
+        analyzer=ZScoreDetector(ZScoreAnalyzerConfig()),
         model=ConditionalScenarioEngine(ConditionalModelConfig()),
         action=ConditionalAlertEmitter(AlertConfig()),
         monitor=BacktestMonitor(BacktestConfig()),
