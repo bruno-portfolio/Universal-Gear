@@ -271,9 +271,17 @@ Validadores:
 - `needs_validation` -- `validation_criteria` deve conter pelo menos uma entrada.
 - `needs_falsification` -- `falsification_criteria` deve conter pelo menos uma entrada.
 
-`evaluate(observed)` -- o status que os valores observados das métricas dão à hipótese pelos seus próprios critérios: `rejected` assim que um critério de falsificação é atendido, `confirmed` quando todos os critérios de validação foram observados e atendidos, `pending` nos demais casos.
+`evaluate(observed)` -- o status que os valores observados das métricas dão à hipótese pelos seus próprios critérios: `rejected` assim que um critério de falsificação é atendido, `confirmed` quando todos os critérios de validação foram observados e atendidos, `pending` nos demais casos. É um verificador público: nenhum estágio nativo o chama, então toda hipótese na saída do pipeline fica `pending`.
 
-Nos analisadores de z-score nativos (`zscore`, `seasonal` e as checagens de desvio de `agro` e `finance`), `confidence` é um menos o p-valor conformal do valor sinalizado dentro da sua janela, então nunca passa de `n / (n + 1)` para `n` valores.
+Como os analisadores nativos definem `confidence`:
+
+| Hipótese | Analisadores | `confidence` |
+|----------|--------------|--------------|
+| Outlier, desvio da média recente | `zscore`; `agro`, `finance` | Um menos o p-valor walk-forward: a fração dos períodos, o atual incluído, cujo desvio em relação aos valores anteriores foi pelo menos tão grande quanto o do atual. Cada período é medido com a janela do próprio analisador (móvel no `zscore`, todos os valores anteriores no `agro` e no `finance`). É 0 sem período anterior e no máximo `m / (m + 1)` com `m`. |
+| Desvio sazonal | `seasonal` | Um menos o p-valor conformal do valor atual entre os valores da mesma fase nos ciclos anteriores: a fração desses valores, o atual incluído, pelo menos tão distantes da média quanto o atual. |
+| Tendência | `agro`, `finance` | `1 - 2 * 0.5 ** (n - 1)` para uma sequência de `n` valores: um menos a chance de um passeio aleatório simétrico subir ou cair em todos os passos ao longo deles. Eles testam sequências de 3, então dá `0.5`. |
+| Pico de volatilidade | `finance` | Um menos o p-valor conformal do último retorno entre os retornos anteriores. |
+| Faixa normal | `agro`, `finance` | Cobertura walk-forward do próprio critério de validação: a fração dos períodos, do terceiro em diante, cujo valor ficou dentro do limite (`1.5` desvios-padrão no `agro`, `2.0` no `finance`) da média dos valores anteriores. `0.5` quando não há período para medir (menos de 3 estados, ou sem dispersão). |
 
 **HypothesisResult** -- Saída completa do estágio de Hipótese.
 

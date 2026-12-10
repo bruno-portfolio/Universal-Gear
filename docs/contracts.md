@@ -269,9 +269,17 @@ Validators:
 - `needs_validation` -- `validation_criteria` must contain at least one entry.
 - `needs_falsification` -- `falsification_criteria` must contain at least one entry.
 
-`evaluate(observed)` -- the status that observed metric values give the hypothesis under its own criteria: `rejected` as soon as a falsification criterion holds, `confirmed` when every validation criterion is observed and holds, `pending` otherwise.
+`evaluate(observed)` -- the status that observed metric values give the hypothesis under its own criteria: `rejected` as soon as a falsification criterion holds, `confirmed` when every validation criterion is observed and holds, `pending` otherwise. It is a public verifier: no built-in stage calls it, so every hypothesis in pipeline output stays `pending`.
 
-In the built-in z-score analyzers (`zscore`, `seasonal` and the deviation checks of `agro` and `finance`), `confidence` is one minus the conformal p-value of the flagged value within its window, so it never exceeds `n / (n + 1)` for `n` values.
+How the built-in analyzers set `confidence`:
+
+| Hypothesis | Analyzers | `confidence` |
+|------------|-----------|--------------|
+| Outlier, deviation from the recent mean | `zscore`; `agro`, `finance` | One minus the walk-forward p-value: the share of periods, the current one included, whose deviation from the values before them was at least as large as the current one's. Each period is scored with the analyzer's own window (rolling in `zscore`, all earlier values in `agro` and `finance`). It is 0 with no earlier period and at most `m / (m + 1)` with `m`. |
+| Seasonal deviation | `seasonal` | One minus the conformal p-value of the current value among the same-phase values of earlier cycles: the share of these values, the current one included, at least as far from their mean as the current one. |
+| Trend | `agro`, `finance` | `1 - 2 * 0.5 ** (n - 1)` for a run of `n` values: one minus the chance that a symmetric random walk rises or falls at every step across them. They test runs of 3, so it is `0.5`. |
+| Volatility spike | `finance` | One minus the conformal p-value of the latest return among the earlier returns. |
+| Normal range | `agro`, `finance` | Walk-forward coverage of its own validation criterion: the share of periods, from the third on, whose value stayed within the threshold (`1.5` std devs in `agro`, `2.0` in `finance`) of the mean of the values before it. `0.5` when there is no period to measure (fewer than 3 states, or no spread). |
 
 **HypothesisResult** -- Full output of the Hypothesis stage.
 
