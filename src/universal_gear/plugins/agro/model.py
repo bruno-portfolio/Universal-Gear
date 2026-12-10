@@ -77,6 +77,7 @@ class AgroScenarioEngine(BaseSimulator[AgroModelConfig]):
 
         scenarios: list[Scenario] = []
         total_weight = self._total_weight()
+        sensitivity = self._sensitivity()
         for exchange, harvest, premium in combos:
             price = self._project_price(exchange, harvest, premium)
             vol = self.config.volatility
@@ -122,11 +123,7 @@ class AgroScenarioEngine(BaseSimulator[AgroModelConfig]):
                     probability=round(self._weight(exchange, harvest) / total_weight, 4),
                     probability_method="inverse_distance_to_baseline",
                     risk_level=self._assess_risk(price),
-                    sensitivity={
-                        "exchange_rate": 0.5,
-                        "harvest_multiplier": 0.35,
-                        "export_premium_pct": 0.15,
-                    },
+                    sensitivity=sensitivity,
                     source_hypotheses=source_ids,
                 )
             )
@@ -176,20 +173,45 @@ class AgroScenarioEngine(BaseSimulator[AgroModelConfig]):
             probability=round(self._nearest_weight() / self._total_weight(), 4),
             probability_method="inverse_distance_to_baseline",
             risk_level=RiskLevel.MEDIUM,
-            sensitivity={
-                "exchange_rate": 0.5,
-                "harvest_multiplier": 0.35,
-                "export_premium_pct": 0.15,
-            },
+            sensitivity=self._sensitivity(),
             source_hypotheses=source_ids,
         )
 
     def _project_price(self, exchange: float, harvest: float, premium: float) -> float:
         base = self.config.base_price_brl
-        exchange_effect = (exchange - 5.5) / 5.5 * 0.5
+        center = float(np.median(self.config.exchange_rates))
+        exchange_effect = (exchange - center) / center * 0.5
         harvest_effect = (1 - harvest) * 0.4
         premium_effect = premium / 100
         return base * (1 + exchange_effect + harvest_effect + premium_effect)
+
+    def _sensitivity(self) -> dict[str, float]:
+        """Share of the projected price range that each variable accounts for over its grid.
+
+        Each variable sweeps its configured range with the others at the baseline, so the
+        shares follow the projection and the grid instead of being declared apart from them.
+        """
+        exchange = float(np.median(self.config.exchange_rates))
+        premium = float(np.median(self.config.export_premium_pct))
+        exchange_rates = self.config.exchange_rates
+        harvests = self.config.harvest_multipliers
+        premiums = self.config.export_premium_pct
+        swings = {
+            "exchange_rate": abs(
+                self._project_price(max(exchange_rates), HARVEST_NEUTRAL, premium)
+                - self._project_price(min(exchange_rates), HARVEST_NEUTRAL, premium)
+            ),
+            "harvest_multiplier": abs(
+                self._project_price(exchange, max(harvests), premium)
+                - self._project_price(exchange, min(harvests), premium)
+            ),
+            "export_premium_pct": abs(
+                self._project_price(exchange, HARVEST_NEUTRAL, max(premiums))
+                - self._project_price(exchange, HARVEST_NEUTRAL, min(premiums))
+            ),
+        }
+        total = sum(swings.values())
+        return {name: round(swing / total, 4) if total else 0.0 for name, swing in swings.items()}
 
     def _total_weight(self) -> float:
         combos = itertools.product(

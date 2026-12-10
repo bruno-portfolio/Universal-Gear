@@ -276,6 +276,27 @@ class TestAgroScenarioEngine:
         assert price_premium == pytest.approx(expected_prem)
 
     @pytest.mark.offline
+    def test_projection_is_centered_on_the_configured_exchange_rates(self):
+        engine = self._make_engine(base_price_brl=100.0, exchange_rates=[4.8, 5.2, 5.6])
+
+        assert engine._project_price(5.2, 1.0, 0.0) == pytest.approx(100.0)
+
+    @pytest.mark.offline
+    def test_sensitivity_is_each_variable_share_of_the_price_range(self):
+        engine = self._make_engine(base_price_brl=100.0)
+        swings = {
+            "exchange_rate": 0.5 * (6.0 - 5.0) / 5.5,
+            "harvest_multiplier": 0.4 * (1.15 - 0.85),
+            "export_premium_pct": 0.06,
+        }
+        total = sum(swings.values())
+
+        sensitivity = engine._sensitivity()
+
+        assert sensitivity == pytest.approx({k: v / total for k, v in swings.items()}, abs=1e-4)
+        assert max(sensitivity, key=sensitivity.__getitem__) == "harvest_multiplier"
+
+    @pytest.mark.offline
     def test_assess_risk_critical(self):
         engine = self._make_engine(base_price_brl=100.0)
         assert engine._assess_risk(151.0) == RiskLevel.CRITICAL
