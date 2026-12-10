@@ -9,7 +9,7 @@ if TYPE_CHECKING:
     from uuid import UUID
 
 import numpy as np
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from universal_gear.core.contracts import (
     Assumption,
@@ -41,6 +41,14 @@ class ConditionalModelConfig(BaseModel):
         default_factory=lambda: {"exchange_rate": 0.6, "demand_index": 0.4}
     )
     historical_volatility: float = DEFAULT_HISTORICAL_VOLATILITY
+
+    @field_validator("variables")
+    @classmethod
+    def medians_are_positive(cls, v: dict[str, list[float]]) -> dict[str, list[float]]:
+        for name, values in v.items():
+            if not values or float(np.median(values)) <= 0:
+                raise ValueError(f"Variable {name!r} needs a positive median to project changes")
+        return v
 
 
 @register_model("conditional")
@@ -135,10 +143,17 @@ class ConditionalScenarioEngine(BaseSimulator[ConditionalModelConfig]):
         )
 
     def _project_price(self, variable_values: dict[str, float]) -> float:
+        """Moves the base price by each variable's change against its median, times its weight.
+
+        Levels (an exchange rate around 5) and indices (around 1) are treated alike, and the
+        median point projects the base price.
+        """
         price = self.config.base_price
         for name, value in variable_values.items():
             weight = self.config.sensitivity_weights.get(name, 0.0)
-            price += weight * (value - 1.0) * self.config.base_price
+            median = float(np.median(self.config.variables.get(name, [value])))
+            change = value / median - 1.0
+            price += weight * change * self.config.base_price
         return price
 
     def _total_weight(self) -> float:

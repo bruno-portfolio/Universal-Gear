@@ -298,6 +298,24 @@ class TestConditionalScenarioEngine:
         assert result.baseline.probability == max(s.probability for s in product)
 
     @pytest.mark.offline
+    async def test_projection_moves_with_the_change_against_the_median(self, hypothesis_result):
+        engine = ConditionalScenarioEngine(ConditionalModelConfig())
+        result = await engine.simulate(hypothesis_result)
+
+        assert result.baseline is not None
+        assert result.baseline.projected_outcome["price"] == 100.0
+        prices = {s.name: s.projected_outcome["price"] for s in result.scenarios}
+        assert prices["demand_index=1.0 x exchange_rate=5.6"] == pytest.approx(
+            100.0 * (1 + 0.6 * (5.6 / 5.2 - 1)), abs=0.01
+        )
+
+    @pytest.mark.offline
+    @pytest.mark.parametrize("values", [[], [-1.0, 0.0, 1.0], [-3.0, -2.0, -1.0]])
+    def test_config_rejects_a_variable_without_a_positive_median(self, values):
+        with pytest.raises(ValueError, match="positive median"):
+            ConditionalModelConfig(variables={"spread": values})
+
+    @pytest.mark.offline
     async def test_at_least_two_scenarios(self, hypothesis_result):
         engine = ConditionalScenarioEngine(ConditionalModelConfig())
         result = await engine.simulate(hypothesis_result)
