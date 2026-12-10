@@ -370,6 +370,23 @@ class TestMonteCarloSimulator:
 
         assert [d.decision_type for d in result.decisions] == [DecisionType.REPORT]
 
+    @pytest.mark.offline
+    async def test_no_action_confidence_is_the_probability_of_no_risky_move(
+        self, hypothesis_result
+    ):
+        simulator = MonteCarloSimulator(
+            MonteCarloModelConfig(
+                distributions={"fx": DistributionSpec(mean=1.0, std=0.2)},
+                sensitivity_weights={"fx": 1.0},
+                percentiles=(0.2, 0.8),
+            )
+        )
+        simulation = await simulator.simulate(hypothesis_result)
+        result = await ConditionalAlertEmitter(AlertConfig()).decide(simulation)
+
+        assert [d.decision_type for d in result.decisions] == [DecisionType.REPORT]
+        assert result.decisions[0].confidence == pytest.approx(0.6)
+
 
 class TestConditionalAlertEmitter:
     """Tests for ConditionalAlertEmitter (stages.actions.alert)."""

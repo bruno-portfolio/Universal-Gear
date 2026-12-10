@@ -81,6 +81,9 @@ class ConditionalAlertEmitter(BaseDecider[AlertConfig]):
                 downside.append(s)
         return [upside, downside, undirected]
 
+    def _risky_probability(self, simulation: SimulationResult) -> float:
+        return sum(s.probability for group in self._group_by_direction(simulation) for s in group)
+
     def _spread_pct(self, scenario: Scenario, baseline: Scenario) -> float:
         price = scenario.projected_outcome.get("price", 0.0)
         baseline_price = baseline.projected_outcome.get("price", price)
@@ -174,7 +177,7 @@ class ConditionalAlertEmitter(BaseDecider[AlertConfig]):
                     ),
                 )
             ],
-            confidence=0.9,
+            confidence=round(max(0.0, 1.0 - self._risky_probability(simulation)), 4),
             risk_level=RiskLevel.LOW,
             cost_of_error=CostOfError(
                 false_positive="Report generated unnecessarily",

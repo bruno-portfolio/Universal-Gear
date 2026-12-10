@@ -250,7 +250,7 @@ class FinanceActionEmitter(BaseDecider[FinanceConfig]):
                     ),
                 ),
             ],
-            confidence=0.8,
+            confidence=round(max(0.0, 1.0 - self._moving_probability(simulation)), 4),
             risk_level=RiskLevel.LOW,
             cost_of_error=CostOfError(
                 false_positive="Report generated unnecessarily",
@@ -277,6 +277,10 @@ class FinanceActionEmitter(BaseDecider[FinanceConfig]):
             )
             for a in scenario.assumptions
         ]
+
+    def _moving_probability(self, simulation: SimulationResult) -> float:
+        moving = self._filter_usd_strengthens(simulation) + self._filter_usd_weakens(simulation)
+        return sum(s.probability for s in moving)
 
     def _is_baseline(self, scenario: Scenario, simulation: SimulationResult) -> bool:
         baseline = simulation.baseline

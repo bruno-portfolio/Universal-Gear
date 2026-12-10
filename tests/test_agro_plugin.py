@@ -430,13 +430,14 @@ class TestAgroActionEmitter:
         sim = self._make_simulation(
             baseline_price=100.0,
             scenario_prices=[
-                ("down", 88.0, 0.2, RiskLevel.HIGH),
-                ("flat", 100.0, 0.8, RiskLevel.LOW),
+                ("down", 88.0, 0.25, RiskLevel.HIGH),
+                ("flat", 100.0, 0.75, RiskLevel.LOW),
             ],
         )
 
         result = await emitter.decide(sim)
         assert [d.decision_type for d in result.decisions] == [DecisionType.REPORT]
+        assert result.decisions[0].confidence == pytest.approx(0.75)
 
     @pytest.mark.offline
     def test_margin_alert_threshold_constant(self):

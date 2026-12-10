@@ -426,6 +426,21 @@ class TestFinanceActionEmitter:
         assert "No actionable" in dec.title
 
     @pytest.mark.offline
+    async def test_hold_confidence_is_the_probability_of_no_move(self):
+        emitter = self._make_emitter()
+        sim = self._make_simulation(
+            baseline_rate=5.75,
+            scenario_rates=[
+                ("down", 5.0, 0.25, RiskLevel.HIGH),
+                ("flat", 5.75, 0.75, RiskLevel.LOW),
+            ],
+        )
+
+        result = await emitter.decide(sim)
+        assert [d.decision_type for d in result.decisions] == [DecisionType.REPORT]
+        assert result.decisions[0].confidence == pytest.approx(0.75)
+
+    @pytest.mark.offline
     async def test_unlikely_scenarios_act_together_when_their_sum_is_likely(self):
         emitter = self._make_emitter()
         sim = self._make_simulation(
