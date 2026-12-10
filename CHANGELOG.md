@@ -20,7 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The agro model derives `sensitivity` from its projection and centers the exchange effect on the configured rates
 - Below-mean hypotheses of `agro` and `finance` are confirmed by a fall instead of a rise, normal-range hypotheses are falsified by a breakout in either direction, and falling-cost warnings check for a fall
 - Stage summaries (terminal and CSV) count the baseline once (`baseline + N scenarios` counts only the other scenarios), and the xlsx SIMULAR sheet no longer lists the baseline twice
-- `ugear run finance --sample` runs offline on a bundled BCB snapshot (PTAX and SGS 432/433, Jul–Sep 2026) instead of ignoring the flag and calling the BCB APIs; the monitor skips the PTAX probe in sample mode
+- `ugear run finance --sample` runs offline on a bundled BCB snapshot (PTAX and SGS 432/433, Apr–Sep 2026) instead of ignoring the flag and calling the BCB APIs; the monitor skips the PTAX probe in sample mode
 - `finance` reads SELIC from the Copom target series (SGS 432, % p.a.) instead of the daily rate (SGS 11, % per day)
 - `finance` scenarios are named by their USD/BRL and SELIC levels instead of by the grid median, so names are unique and a scenario below the baseline is no longer called a USD strengthening
 - Trend hypotheses of `agro` and `finance` report as confidence one minus the chance that a random walk makes the same run (0.5 over three periods) instead of scaling with the size of the move
@@ -63,6 +63,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `agro` and `finance` actions issue a report instead of acting when scenario probabilities are heuristic grid weights (history shorter than 10 weekly states)
 - **Breaking:** `FinanceModelConfig.exchange_scenarios` and `selic_scenarios` (absolute levels) are replaced by `exchange_moves_pct` (percent of the observed rate, default −12.5/−7.5/0/+7.5/+12.5) and `selic_moves_pp` (percentage points of the baseline target, default −1/0/+1), so the grid follows the observed levels; the old names are rejected
 - The minimum probability to act is set per decision type in `FinanceConfig` (hedge 0.15, exposure alert 0.05, cost warning 0.05) and `AgroConfig` (opportunity 0.15, downside 0.15) instead of a fixed 0.3
+- `agro` and `finance` collect 26 weeks by default (was 90 days), so scenario probabilities rest on about 24 two-week changes; the bundled `finance` sample covers April–September 2026
 
 ## [0.2.0] - 2026-02-08
 

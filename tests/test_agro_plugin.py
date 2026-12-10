@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from io import StringIO
 from uuid import uuid4
 
@@ -152,6 +152,12 @@ class TestAgroConfig:
     def test_default_region_is_none(self):
         cfg = AgroConfig()
         assert cfg.region is None
+
+    @pytest.mark.offline
+    def test_default_window_is_26_weeks(self):
+        cfg = AgroConfig()
+        window = date.fromisoformat(cfg.date_end) - date.fromisoformat(cfg.date_start)
+        assert window == timedelta(weeks=26)
 
     @pytest.mark.offline
     def test_saca_60kg_to_ton_constant(self):

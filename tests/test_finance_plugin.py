@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from io import StringIO
 from uuid import uuid4
 
@@ -189,6 +189,12 @@ class TestFinanceConfig:
     def test_default_granularity(self):
         cfg = FinanceConfig()
         assert cfg.granularity == "weekly"
+
+    @pytest.mark.offline
+    def test_default_window_is_26_weeks(self):
+        cfg = FinanceConfig()
+        window = date.fromisoformat(cfg.date_end) - date.fromisoformat(cfg.date_start)
+        assert window == timedelta(weeks=26)
 
     @pytest.mark.offline
     def test_sgs_series_known(self):
@@ -1106,6 +1112,16 @@ class TestFinanceCoherenceImprovements:
 
 
 class TestFinanceSample:
+    @pytest.mark.offline
+    async def test_sample_covers_april_to_september_2026(self):
+        collector = BCBCollector(FinanceConfig(sample=True, indicators=["usd_brl", "selic"]))
+
+        result = await collector.collect()
+
+        days = sorted({event.timestamp.date() for event in result.events})
+        assert days[0] == date(2026, 4, 1)
+        assert days[-1] == date(2026, 9, 30)
+
     @pytest.mark.offline
     async def test_sample_pipeline_runs_without_network(self, monkeypatch):
         def _no_network(*_args, **_kwargs):

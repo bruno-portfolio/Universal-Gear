@@ -21,7 +21,7 @@ class FinanceConfig(BaseModel):
     indicators: list[str] = Field(
         default_factory=lambda: ["usd_brl"],
     )
-    date_start: str = Field(default_factory=lambda: _days_ago(90))
+    date_start: str = Field(default_factory=lambda: _days_ago(182))
     date_end: str = Field(default_factory=_today)
     granularity: str = "weekly"
     base_currency: str = "BRL"
