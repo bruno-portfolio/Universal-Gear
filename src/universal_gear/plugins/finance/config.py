@@ -30,7 +30,7 @@ class FinanceConfig(BaseModel):
 
 # BCB SGS series codes for each indicator
 SGS_SERIES: dict[str, int] = {
-    "selic": 11,
+    "selic": 432,
     "ipca": 433,
 }
 

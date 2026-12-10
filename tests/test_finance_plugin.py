@@ -774,3 +774,13 @@ class TestFinanceSample:
         assert result.success, result.error
         assert len(result.collection.events) > 0
         assert result.feedback.sources_updated == 0
+
+    @pytest.mark.offline
+    async def test_sample_selic_matches_published_meta_selic(self):
+        collector = BCBCollector(FinanceConfig(sample=True, indicators=["selic"]))
+
+        result = await collector.collect()
+
+        selic = {e.data["data_referencia"]: e.data["valor"] for e in result.events}
+        assert selic["01/09/2026"] == pytest.approx(14.00)
+        assert selic["17/09/2026"] == pytest.approx(13.75)
