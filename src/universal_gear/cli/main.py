@@ -351,7 +351,7 @@ def _stage_detail(result: object, stage: str) -> str:  # noqa: PLR0911, PLR0912
 @app.command()
 def run(
     pipeline: str = typer.Argument(
-        help="Pipeline name: 'toy', 'agro', or path to YAML",
+        help="Pipeline name: 'toy', 'agro', or 'finance'",
     ),
     verbose: bool = typer.Option(False, "--verbose", "-v"),
     json_output: bool = typer.Option(False, "--json"),

@@ -23,7 +23,7 @@ ugear run <PIPELINE> [OPTIONS]
 
 | Argument   | Required | Description                                         |
 |------------|----------|-----------------------------------------------------|
-| `PIPELINE` | Yes      | Pipeline name: `toy`, `agro`, or path to YAML file. |
+| `PIPELINE` | Yes      | Pipeline name: `toy`, `agro`, or `finance`.         |
 
 **Options**
 
