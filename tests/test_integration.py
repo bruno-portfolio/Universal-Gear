@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+import sys
+from datetime import UTC, date, datetime, timedelta
+from functools import partial
+from types import SimpleNamespace
 
 import pytest
 
@@ -233,6 +236,56 @@ async def test_agro_sample_collector_loads_fixture():
         assert event.schema_version == "cepea-v1"
         assert "valor" in event.data
         assert isinstance(event.data["valor"], float)
+
+
+class _CepeaFrame:
+    def __init__(self, rows: list[dict[str, object]]) -> None:
+        self.columns = list(rows[0])
+        self._rows = rows
+
+    def iterrows(self):
+        for index, row in enumerate(self._rows):
+            yield index, SimpleNamespace(to_dict=partial(dict, row))
+
+
+class _AgrobrCepea2:
+    """``agrobr.cepea`` as of agrobr 2.x: ``indicador`` has no ``_moeda`` and no ``**kwargs``."""
+
+    async def indicador(
+        self,
+        produto: str,
+        praca: str | None = None,
+        inicio: str | date | None = None,
+        fim: str | date | None = None,
+        *,
+        as_polars: bool = False,
+        validate_sanity: bool = False,
+        force_refresh: bool = False,
+        offline: bool = False,
+        return_meta: bool = False,
+    ) -> _CepeaFrame:
+        row = {
+            "data": "2026-09-01",
+            "produto": produto,
+            "praca": "paranagua",
+            "valor": 132.48,
+            "unidade": "BRL/sc60kg",
+            "fonte": "CEPEA",
+        }
+        return _CepeaFrame([row])
+
+
+@pytest.mark.offline
+@pytest.mark.asyncio
+async def test_agro_collector_calls_agrobr_2_cepea(monkeypatch):
+    from universal_gear.plugins.agro.collector import AgrobrCollector
+
+    monkeypatch.setitem(sys.modules, "agrobr", SimpleNamespace(cepea=_AgrobrCepea2()))
+
+    result = await AgrobrCollector(AgroConfig()).collect()
+
+    assert [event.data["valor"] for event in result.events] == [132.48]
+    assert result.quality_report.reliability_score == 1.0
 
 
 @pytest.mark.offline

@@ -141,7 +141,6 @@ class AgrobrCollector(BaseCollector[AgroConfig]):
                 praca=self.config.region,
                 inicio=self.config.date_start,
                 fim=self.config.date_end,
-                _moeda=self.config.currency,
             )
         except Exception as exc:
             logger.error("cepea.fetch_failed", error=str(exc))

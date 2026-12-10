@@ -128,11 +128,6 @@ class TestAgroConfig:
         assert cfg.commodity == "soja"
 
     @pytest.mark.offline
-    def test_default_currency(self):
-        cfg = AgroConfig()
-        assert cfg.currency == "BRL"
-
-    @pytest.mark.offline
     def test_default_region_is_none(self):
         cfg = AgroConfig()
         assert cfg.region is None

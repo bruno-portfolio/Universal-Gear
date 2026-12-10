@@ -44,6 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Stage summaries (terminal and CSV) use the singular for one item ("1 hypothesis", "1 decision", "1 scorecard")
 - Docs: the use-cases guide describes each xlsx sheet as an instruction line, a header and one row per item
 - The decision panel uses the singular for one scenario or one decision ("1 scenario projects …", "1 of 3 decisions recommends action")
+- `ugear run agro` works with agrobr 2.x: the collector no longer passes the private `_moeda` argument that agrobr 2.0 removed, which made every live run stop at the observation stage; the unused `AgroConfig.currency` field is removed (configs that still set it keep loading)
 
 ### Added
 
