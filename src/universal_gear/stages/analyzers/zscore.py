@@ -17,7 +17,7 @@ from universal_gear.core.contracts import (
 )
 from universal_gear.core.interfaces import BaseAnalyzer
 from universal_gear.core.registry import register_analyzer
-from universal_gear.core.stats import conformal_p_value
+from universal_gear.core.stats import walk_forward_deviations, walk_forward_p_value
 
 DEFAULT_WINDOW_SIZE = 10
 DEFAULT_ZSCORE_THRESHOLD = 2.0
@@ -38,10 +38,12 @@ class ZScoreAnalyzerConfig(BaseModel):
 class ZScoreDetector(BaseAnalyzer[ZScoreAnalyzerConfig]):
     """Flags statistical outliers using a rolling z-score window.
 
-    Each run tests only the latest value. Confidence is one minus its conformal p-value within
-    the window, so it stays below ``n / (n + 1)`` for ``n`` values. At the default window and
-    threshold about one run in ten flags a value of a stable series, and repeated runs add up
-    these false alarms: a hypothesis is a candidate for the monitor to check, not an event.
+    Each run tests only the latest value. Confidence is one minus its walk-forward p-value: the
+    share of the periods, the latest included, whose z-score against their own rolling window was
+    at least as large, so a series that often strays this far gets little confidence and ``m``
+    earlier scored periods cap it at ``m / (m + 1)``. At the default window and threshold about
+    one run in ten flags a value of a stable series, and repeated runs add up these false alarms:
+    a hypothesis is a candidate for the monitor to check, not an event.
     """
 
     async def analyze(self, compression: CompressionResult) -> HypothesisResult:
@@ -57,7 +59,8 @@ class ZScoreDetector(BaseAnalyzer[ZScoreAnalyzerConfig]):
         )
 
     def _analyze_signal(self, states: list[MarketState], signal_name: str) -> list[Hypothesis]:
-        window = self._extract_signal(states, signal_name)[-self.config.window_size :]
+        values = self._extract_signal(states, signal_name)
+        window = values[-self.config.window_size :]
         if len(window) < MIN_WINDOW_FILL:
             return []
 
@@ -75,7 +78,9 @@ class ZScoreDetector(BaseAnalyzer[ZScoreAnalyzerConfig]):
             return []
 
         direction = "above" if zscore > 0 else "below"
-        p_value = conformal_p_value(arr[:-1].tolist(), float(current))
+        p_value = walk_forward_p_value(
+            walk_forward_deviations(values[:-1], self.config.window_size), float(zscore)
+        )
         source_ids = [s.state_id for s in states[-self.config.window_size :]]
         now = datetime.now(UTC)
 
@@ -88,7 +93,7 @@ class ZScoreDetector(BaseAnalyzer[ZScoreAnalyzerConfig]):
                 rationale=(
                     f"Rolling window of {len(window)} periods: "
                     f"mean={mean:.2f}, std={std:.2f}, current={current:.2f}, "
-                    f"z-score={zscore:.2f}, conformal p-value={p_value:.2f}."
+                    f"z-score={zscore:.2f}, walk-forward p-value={p_value:.2f}."
                 ),
                 status=HypothesisStatus.PENDING,
                 confidence=round(1.0 - p_value, 4),

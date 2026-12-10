@@ -18,6 +18,7 @@ from universal_gear.core.contracts import (
     SignalValue,
     SimulationResult,
 )
+from universal_gear.core.stats import walk_forward_deviations, walk_forward_p_value
 from universal_gear.stages.actions.alert import AlertConfig, ConditionalAlertEmitter
 from universal_gear.stages.analyzers.seasonal import (
     MIN_CYCLES_FOR_BASELINE,
@@ -267,7 +268,7 @@ class TestSeasonalAnomalyDetector:
 
 
 class TestZScoreDetector:
-    """Tests for ZScoreDetector and its conformal confidence (stages.analyzers.zscore)."""
+    """Tests for ZScoreDetector and its walk-forward confidence (stages.analyzers.zscore)."""
 
     @pytest.mark.offline
     async def test_confidence_cannot_exceed_what_the_window_supports(self):
@@ -279,7 +280,49 @@ class TestZScoreDetector:
         )
 
         assert len(result.hypotheses) == 1
-        assert result.hypotheses[0].confidence == pytest.approx(2 / 3, abs=1e-4)
+        assert result.hypotheses[0].confidence == 0.0
+        assert "walk-forward p-value=1.00" in result.hypotheses[0].rationale
+
+    @pytest.mark.offline
+    async def test_confidence_counts_earlier_windows_that_strayed_as_far(self):
+        prices = [10.0, 11.0, 10.0, 20.0, 11.0, 10.0, 11.0, 14.0, 10.0, 11.0, 10.0, 13.0]
+        states = _make_market_states(len(prices), price_values=prices)
+
+        result = await ZScoreDetector(ZScoreAnalyzerConfig(window_size=4)).analyze(
+            _compression_from_states(states)
+        )
+
+        (hypothesis,) = result.hypotheses
+        assert "z-score 4.62" in hypothesis.statement
+        assert hypothesis.confidence == pytest.approx(1 - 3 / 10)
+        assert "walk-forward p-value=0.30" in hypothesis.rationale
+
+    @pytest.mark.offline
+    def test_walk_forward_p_value_steady_ramp(self):
+        ramp = [float(v) for v in range(1, 14)]
+
+        for window in (None, 10):
+            *past, current = walk_forward_deviations(ramp, window)
+            assert walk_forward_p_value(past, current) == 1.0
+
+    @pytest.mark.offline
+    def test_walk_forward_p_value_spike_after_flat_series(self):
+        values = [10.0, 11.0, 10.0, 11.0, 10.0, 11.0, 20.0]
+
+        *past, current = walk_forward_deviations(values)
+
+        assert past == pytest.approx([-(0.5**0.5), 2 / 3**0.5, -(3**0.5) / 2, 1.2**0.5])
+        assert current == pytest.approx(9.5 / 0.3**0.5)
+        assert walk_forward_p_value(past, current) == pytest.approx(1 / 5)
+
+    @pytest.mark.offline
+    def test_walk_forward_p_value_short_history(self):
+        values = [100.0, 101.0, 500.0]
+
+        past = walk_forward_deviations(values[:-1])
+
+        assert past == []
+        assert walk_forward_p_value(past, walk_forward_deviations(values)[-1]) == 1.0
 
     @pytest.mark.offline
     async def test_window_too_short_for_a_deviation_produces_no_hypothesis(self):

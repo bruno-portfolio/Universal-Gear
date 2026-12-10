@@ -17,9 +17,10 @@ from universal_gear.core.contracts import (
 from universal_gear.core.interfaces import BaseAnalyzer
 from universal_gear.core.registry import register_analyzer
 from universal_gear.core.stats import (
-    conformal_p_value,
     monotone_run_p_value,
     walk_forward_coverage,
+    walk_forward_deviations,
+    walk_forward_p_value,
 )
 from universal_gear.plugins.agro.config import AgroConfig
 
@@ -132,7 +133,7 @@ class AgroAnalyzer(BaseAnalyzer[AgroConfig]):
             return []
 
         direction = "above" if deviation > 0 else "below"
-        p_value = conformal_p_value(arr[:-1].tolist(), float(current))
+        p_value = walk_forward_p_value(walk_forward_deviations(prices[:-1]), float(deviation))
         now = datetime.now(UTC)
         source_ids = [s.state_id for s in states]
 
@@ -144,7 +145,7 @@ class AgroAnalyzer(BaseAnalyzer[AgroConfig]):
                 ),
                 rationale=(
                     f"Current price {current:.2f} vs mean {mean:.2f} (std {std:.2f}), "
-                    f"conformal p-value {p_value:.2f}. "
+                    f"walk-forward p-value {p_value:.2f}. "
                     f"This may indicate a supply/demand imbalance for {self.config.commodity}."
                 ),
                 status=HypothesisStatus.PENDING,

@@ -197,6 +197,17 @@ class TestFinanceAnalyzer:
         assert hypothesis.evaluate({"exchange_rate_zscore": 1.2}) == HypothesisStatus.PENDING
 
     @pytest.mark.offline
+    async def test_anomaly_confidence_counts_earlier_periods_that_strayed_as_far(self):
+        analyzer = self._make_analyzer()
+        rates = [5.0, 4.9, 4.0, 4.8, 4.7, 3.5]
+        result = await analyzer.analyze(_make_compression(rates))
+
+        (hypothesis,) = [h for h in result.hypotheses if "std devs" in h.statement]
+        assert "3.0 std devs below" in hypothesis.statement
+        assert hypothesis.confidence == pytest.approx(1 - 2 / 4)
+        assert "walk-forward p-value 0.50" in hypothesis.rationale
+
+    @pytest.mark.offline
     async def test_normal_range_hypothesis_is_rejected_by_a_drop(self):
         analyzer = self._make_analyzer()
         result = await analyzer.analyze(_make_compression([5.5, 5.6]))

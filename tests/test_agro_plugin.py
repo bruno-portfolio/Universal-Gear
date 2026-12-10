@@ -205,6 +205,17 @@ class TestAgroAnalyzer:
         assert hypothesis.evaluate({"price_deviation_std": 1.2}) == HypothesisStatus.PENDING
 
     @pytest.mark.offline
+    async def test_deviation_confidence_counts_earlier_periods_that_strayed_as_far(self):
+        analyzer = self._make_analyzer()
+        prices = [100.0, 110.0, 200.0, 120.0, 130.0, 250.0]
+        result = await analyzer.analyze(_make_compression(prices))
+
+        (hypothesis,) = [h for h in result.hypotheses if "std devs" in h.statement]
+        assert "3.0 std devs above" in hypothesis.statement
+        assert hypothesis.confidence == pytest.approx(1 - 2 / 4)
+        assert "walk-forward p-value 0.50" in hypothesis.rationale
+
+    @pytest.mark.offline
     async def test_normal_range_hypothesis_is_rejected_by_a_drop(self):
         analyzer = self._make_analyzer()
         result = await analyzer.analyze(_make_compression([100.0, 101.0]))

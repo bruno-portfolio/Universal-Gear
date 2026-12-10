@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `error_pct` keeps its sign, so bias is no longer equal to the mean absolute error
 - Monitors no longer score decisions against invented outcomes: `backtest` checks conditions against observed values and decisions without them stay `pending`
 - The seasonal detector compares each value with the same phase of past cycles (`cycle_periods` was ignored)
-- Z-score analyzers use the sample standard deviation and report confidence from an exact conformal p-value
+- Z-score analyzers use the sample standard deviation; `zscore` and the deviation checks of `agro` and `finance` report confidence from a walk-forward p-value, ranking the current deviation among those of earlier periods (each against the values before it) instead of ranking price levels, and `seasonal` from the conformal p-value among same-phase values
 - The agro model derives `sensitivity` from its projection and centers the exchange effect on the configured rates
 - Below-mean hypotheses of `agro` and `finance` are confirmed by a fall instead of a rise, normal-range hypotheses are falsified by a breakout in either direction, and falling-cost warnings check for a fall
 - Stage summaries (terminal and CSV) count the baseline once (`baseline + N scenarios` counts only the other scenarios), and the xlsx SIMULAR sheet no longer lists the baseline twice
