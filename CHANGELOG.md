@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Stage summaries (terminal and CSV) count the baseline once (`baseline + N scenarios` counts only the other scenarios), and the xlsx SIMULAR sheet no longer lists the baseline twice
 - `ugear run finance --sample` runs offline on a bundled BCB snapshot (PTAX and SGS 432/433, Jul–Sep 2026) instead of ignoring the flag and calling the BCB APIs; the monitor skips the PTAX probe in sample mode
 - `finance` reads SELIC from the Copom target series (SGS 432, % p.a.) instead of the daily rate (SGS 11, % per day)
+- `finance` scenarios are named by their USD/BRL and SELIC levels instead of by the grid median, so names are unique and a scenario below the baseline is no longer called a USD strengthening
 
 ### Added
 

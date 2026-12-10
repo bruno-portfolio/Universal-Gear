@@ -326,6 +326,28 @@ class TestFinanceScenarioEngine:
         engine = FinanceScenarioEngine(config=FinanceConfig())
         assert engine.config.baseline_exchange == 5.75
 
+    @pytest.mark.offline
+    async def test_scenario_names_default_grid_are_unique(self):
+        result = await self._make_engine().simulate(_make_hypothesis_result(1))
+
+        grid = [s.name for s in result.scenarios if s.scenario_id != result.baseline.scenario_id]
+        assert len(grid) == 12
+        assert len(set(grid)) == len(grid)
+
+    @pytest.mark.offline
+    async def test_scenario_names_below_baseline_never_strengthen(self):
+        hr = HypothesisResult(
+            hypotheses=[_make_hypothesis()],
+            states_analyzed=4,
+            context={"exchange_rate": 6.30},
+        )
+
+        result = await self._make_engine().simulate(hr)
+
+        below = [s for s in result.scenarios if s.projected_outcome["exchange_rate"] < 6.30]
+        assert len(below) == 9
+        assert all("strengthens" not in s.name for s in below)
+
 
 # ---------------------------------------------------------------------------
 # Action (Decision Emitter)

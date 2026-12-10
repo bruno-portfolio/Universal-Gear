@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-import numpy as np
 from pydantic import BaseModel, Field
 
 from universal_gear.core.contracts import (
@@ -77,7 +76,7 @@ class FinanceScenarioEngine(BaseSimulator[FinanceModelConfig]):
 
         for exchange in self.config.exchange_scenarios:
             for selic in self.config.selic_scenarios:
-                label = self._label(exchange, selic)
+                label = f"USD/BRL {exchange:.2f} x SELIC {selic:.2f}%"
                 cost_index = self._cost_index(exchange, selic)
                 vol = self.config.volatility
 
@@ -213,23 +212,3 @@ class FinanceScenarioEngine(BaseSimulator[FinanceModelConfig]):
         if deviation_pct > RISK_MEDIUM_PCT:
             return RiskLevel.MEDIUM
         return RiskLevel.LOW
-
-    def _label(self, exchange: float, selic: float) -> str:
-        med_ex = float(np.median(self.config.exchange_scenarios))
-        med_selic = float(np.median(self.config.selic_scenarios))
-
-        if exchange > med_ex:
-            ex_label = "USD strengthens"
-        elif exchange < med_ex:
-            ex_label = "USD weakens"
-        else:
-            ex_label = "USD stable"
-
-        if selic > med_selic:
-            selic_label = "tight policy"
-        elif selic < med_selic:
-            selic_label = "loose policy"
-        else:
-            selic_label = "neutral policy"
-
-        return f"{ex_label} x {selic_label}"
