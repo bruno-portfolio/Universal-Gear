@@ -16,7 +16,7 @@ from universal_gear.core.contracts import (
 )
 from universal_gear.core.interfaces import BaseAnalyzer
 from universal_gear.core.registry import register_analyzer
-from universal_gear.core.stats import conformal_p_value
+from universal_gear.core.stats import conformal_p_value, monotone_run_p_value
 from universal_gear.plugins.agro.config import AgroConfig
 
 DEVIATION_THRESHOLD = 1.5
@@ -176,6 +176,7 @@ class AgroAnalyzer(BaseAnalyzer[AgroConfig]):
 
         direction = "rising" if is_rising else "falling"
         pct_change = (recent[-1] - recent[0]) / recent[0] * 100 if recent[0] else 0
+        p_value = monotone_run_p_value(len(recent))
         now = datetime.now(UTC)
         source_ids = [s.state_id for s in states[-3:]]
 
@@ -187,10 +188,12 @@ class AgroAnalyzer(BaseAnalyzer[AgroConfig]):
                 ),
                 rationale=(
                     f"Consistent {direction} trend detected: "
-                    f"{recent[0]:.2f} -> {recent[-1]:.2f} ({pct_change:+.1f}%)."
+                    f"{recent[0]:.2f} -> {recent[-1]:.2f} ({pct_change:+.1f}%). "
+                    f"A random walk moves the same way across {len(recent)} periods "
+                    f"{p_value:.0%} of the time."
                 ),
                 status=HypothesisStatus.PENDING,
-                confidence=min(abs(pct_change) / 10, 1.0),
+                confidence=round(1.0 - p_value, 4),
                 valid_until=now + timedelta(days=14),
                 validation_criteria=[
                     ValidationCriterion(

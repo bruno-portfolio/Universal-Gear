@@ -16,7 +16,7 @@ from universal_gear.core.contracts import (
 )
 from universal_gear.core.interfaces import BaseAnalyzer
 from universal_gear.core.registry import register_analyzer
-from universal_gear.core.stats import conformal_p_value
+from universal_gear.core.stats import conformal_p_value, monotone_run_p_value
 from universal_gear.plugins.finance.config import FinanceConfig
 
 ZSCORE_ANOMALY_THRESHOLD = 2.0
@@ -184,6 +184,7 @@ class FinanceAnalyzer(BaseAnalyzer[FinanceConfig]):
 
             direction = "rising" if is_rising else "falling"
             pct_change = (recent[-1] - recent[0]) / recent[0] * 100 if recent[0] else 0
+            p_value = monotone_run_p_value(len(recent))
             now = datetime.now(UTC)
             source_ids = [s.state_id for s in states[-TREND_PERIODS:]]
 
@@ -196,10 +197,12 @@ class FinanceAnalyzer(BaseAnalyzer[FinanceConfig]):
                     rationale=(
                         f"Consistent {direction} trend: "
                         f"{recent[0]:.4f} -> {recent[-1]:.4f} "
-                        f"({pct_change:+.1f}%)."
+                        f"({pct_change:+.1f}%). "
+                        f"A random walk moves the same way across {len(recent)} periods "
+                        f"{p_value:.0%} of the time."
                     ),
                     status=HypothesisStatus.PENDING,
-                    confidence=min(abs(pct_change) / 10, 1.0),
+                    confidence=round(1.0 - p_value, 4),
                     valid_until=now + timedelta(days=14),
                     validation_criteria=[
                         ValidationCriterion(

@@ -20,3 +20,8 @@ def conformal_p_value(history: Sequence[float], current: float) -> float:
     values = np.array([*history, current], dtype=float)
     scores = np.abs(values - values.mean())
     return float(np.mean(scores >= scores[-1]))
+
+
+def monotone_run_p_value(length: int) -> float:
+    """Chance that a symmetric random walk rises or falls at every step across ``length`` values."""
+    return 2 * 0.5 ** (length - 1)

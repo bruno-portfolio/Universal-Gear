@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `ugear run finance --sample` runs offline on a bundled BCB snapshot (PTAX and SGS 432/433, Jul–Sep 2026) instead of ignoring the flag and calling the BCB APIs; the monitor skips the PTAX probe in sample mode
 - `finance` reads SELIC from the Copom target series (SGS 432, % p.a.) instead of the daily rate (SGS 11, % per day)
 - `finance` scenarios are named by their USD/BRL and SELIC levels instead of by the grid median, so names are unique and a scenario below the baseline is no longer called a USD strengthening
+- Trend hypotheses of `agro` and `finance` report as confidence one minus the chance that a random walk makes the same run (0.5 over three periods) instead of scaling with the size of the move
 
 ### Added
 

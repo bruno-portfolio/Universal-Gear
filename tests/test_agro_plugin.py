@@ -229,6 +229,15 @@ class TestAgroAnalyzer:
         trend = [h for h in result.hypotheses if "falling" in h.statement.lower()]
         assert len(trend) == 1
 
+    @pytest.mark.offline
+    async def test_trend_confidence_ignores_the_size_of_the_move(self):
+        analyzer = self._make_analyzer()
+        result = await analyzer.analyze(_make_compression([100.0, 120.0, 150.0]))
+
+        (trend,) = [h for h in result.hypotheses if "rising" in h.statement]
+        assert trend.confidence == pytest.approx(0.5)
+        assert "50% of the time" in trend.rationale
+
 
 class TestAgroScenarioEngine:
     def _make_engine(self, **kwargs) -> AgroScenarioEngine:
