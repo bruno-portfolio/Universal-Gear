@@ -117,8 +117,10 @@ def _stage_detail_plain(  # noqa: PLR0911
                 return f"{n} hypotheses"
         case "simulation":
             if result.simulation:
-                n = len(result.simulation.scenarios)
-                has_bl = "baseline + " if result.simulation.baseline else ""
+                baseline = result.simulation.baseline
+                baseline_id = baseline.scenario_id if baseline else None
+                n = sum(s.scenario_id != baseline_id for s in result.simulation.scenarios)
+                has_bl = "baseline + " if baseline else ""
                 return f"{has_bl}{n} scenarios"
         case "decision":
             if result.decision:
@@ -297,8 +299,9 @@ def _xlsx_simulate(wb: Any, result: PipelineResult) -> None:
         return
 
     scenarios = list(result.simulation.scenarios)
-    if result.simulation.baseline:
-        scenarios.insert(0, result.simulation.baseline)
+    baseline = result.simulation.baseline
+    if baseline and baseline.scenario_id not in {s.scenario_id for s in scenarios}:
+        scenarios.insert(0, baseline)
 
     rows: list[list[Any]] = []
     for sc in scenarios:

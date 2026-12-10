@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
+from uuid import uuid4
 
 import pytest
 
@@ -233,6 +234,25 @@ class TestExportXlsx:
             if any(v is not None for v in row)
         ]
         assert len(data_rows) == SCENARIO_COUNT
+
+    def test_simulate_lists_baseline_in_scenarios_once(self, tmp_path: Path):
+        result = _make_result()
+        scenarios = result.simulation.scenarios
+        result.simulation = SimulationResult(scenarios=scenarios, baseline=scenarios[0])
+        path = export_xlsx(result, tmp_path / "baseline-in-scenarios.xlsx")
+        ws = load_workbook(str(path))[SHEET_NAMES[3]]
+        names = [row[0] for row in ws.iter_rows(min_row=3, values_only=True) if row[0]]
+        assert names == ["Scenario 0", "Scenario 1"]
+
+    def test_simulate_inserts_baseline_missing_from_scenarios(self, tmp_path: Path):
+        result = _make_result()
+        scenarios = result.simulation.scenarios
+        baseline = scenarios[0].model_copy(update={"scenario_id": uuid4(), "name": "baseline"})
+        result.simulation = SimulationResult(scenarios=scenarios, baseline=baseline)
+        path = export_xlsx(result, tmp_path / "baseline-apart.xlsx")
+        ws = load_workbook(str(path))[SHEET_NAMES[3]]
+        names = [row[0] for row in ws.iter_rows(min_row=3, values_only=True) if row[0]]
+        assert names == ["baseline", "Scenario 0", "Scenario 1"]
 
     def test_missing_feedback_still_creates_sheet(self, tmp_path: Path):
         result = _make_result(include_feedback=False)

@@ -23,7 +23,7 @@ The tool fetches real price data from CEPEA, compresses daily noise into weekly 
 | OK  Observation   12 events | reliability: 1.00 |
 | OK  Compression   3 states | weekly             |
 | OK  Hypothesis    1 hypotheses                   |
-| OK  Simulation    baseline + 28 scenarios        |
+| OK  Simulation    baseline + 27 scenarios        |
 | OK  Decision      1 decisions | report           |
 | OK  Feedback      1 scorecards | pending         |
 +-------- SUCCESS - total: 2.1s -------------------+
@@ -34,7 +34,7 @@ What each line means:
 - **12 events collected with 1.00 reliability** -- your data source is trustworthy. Universal Gear validated every record from CEPEA and none were corrupt or missing. A reliability score below 0.10 would halt the pipeline entirely.
 - **3 weekly states** -- the tool compressed daily price noise into weekly patterns. Instead of staring at 12 individual data points, you now have 3 clean, comparable periods.
 - **1 hypothesis** -- the system detected a falling price trend (or a deviation from the recent mean, depending on the data). This is a testable claim, not a guess -- it comes with validation and falsification criteria.
-- **28 scenarios** -- it projected what could happen next by combining exchange rate assumptions (BRL/USD), harvest yield estimates, and export premium levels. Each scenario has a probability, a confidence interval, and a risk level.
+- **27 scenarios** -- it projected what could happen next by combining exchange rate assumptions (BRL/USD), harvest yield estimates, and export premium levels. Each scenario has a probability, a confidence interval, and a risk level.
 - **1 decision** -- no group of scenarios moving the same way reaches the minimum probability, so the recommendation is to hold and keep monitoring. When a group does, each decision names its scenario, the projected price against the baseline and the combined probability of the move, and includes the cost of being wrong in both directions.
 - **1 scorecard** -- one per decision, marked pending: the agro monitor has no observed outcome yet, so it does not score them. Once observed values exist (for example through the backtest monitor's `actuals`), the feedback stage reports hit rate, mean absolute error and signed bias.
 

@@ -6,6 +6,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from universal_gear.cli.export import export_csv
+from universal_gear.cli.main import _stage_detail
 from universal_gear.core.contracts import (
     CollectionResult,
     DataQualityReport,
@@ -168,6 +170,16 @@ async def test_toy_pipeline_deterministic():
     assert result_a.hypothesis is not None
     assert result_b.hypothesis is not None
     assert len(result_a.hypothesis.hypotheses) == len(result_b.hypothesis.hypotheses)
+
+
+@pytest.mark.offline
+@pytest.mark.asyncio
+async def test_toy_pipeline_stage_summary_counts_baseline_once():
+    result = await _build_toy_pipeline().run()
+
+    assert result.success is True, f"Pipeline failed: {result.error}"
+    assert _stage_detail(result, "simulation") == "baseline + 9 scenarios"
+    assert "simulation,OK,baseline + 9 scenarios," in export_csv(result)
 
 
 @pytest.mark.offline

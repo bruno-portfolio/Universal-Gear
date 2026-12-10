@@ -322,8 +322,10 @@ def _stage_detail(result: object, stage: str) -> str:  # noqa: PLR0911, PLR0912
                 return f"{n} hypotheses"
         case "simulation":
             if result.simulation:
-                n = len(result.simulation.scenarios)
-                has_bl = "baseline + " if result.simulation.baseline else ""
+                baseline = result.simulation.baseline
+                baseline_id = baseline.scenario_id if baseline else None
+                n = sum(s.scenario_id != baseline_id for s in result.simulation.scenarios)
+                has_bl = "baseline + " if baseline else ""
                 return f"{has_bl}{n} scenarios"
         case "decision":
             if result.decision:

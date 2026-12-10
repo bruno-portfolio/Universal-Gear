@@ -25,7 +25,7 @@ A ferramenta busca dados reais de preços da CEPEA, comprime o ruído diário em
 | OK  Observation   12 events | reliability: 1.00 |
 | OK  Compression   3 states | weekly             |
 | OK  Hypothesis    1 hypotheses                   |
-| OK  Simulation    baseline + 28 scenarios        |
+| OK  Simulation    baseline + 27 scenarios        |
 | OK  Decision      1 decisions | report           |
 | OK  Feedback      1 scorecards | pending         |
 +-------- SUCCESS - total: 2.1s -------------------+
@@ -36,7 +36,7 @@ O que cada linha significa:
 - **12 eventos coletados com confiabilidade 1.00** -- sua fonte de dados é confiável. O Universal Gear validou cada registro da CEPEA e nenhum estava corrompido ou ausente. Uma pontuação de confiabilidade abaixo de 0.10 interromperia o pipeline inteiramente.
 - **3 estados semanais** -- a ferramenta comprimiu o ruído diário de preços em padrões semanais. Em vez de ficar olhando para 12 pontos de dados individuais, você agora tem 3 períodos limpos e comparáveis.
 - **1 hipótese** -- o sistema detectou uma tendência de queda nos preços (ou um desvio em relação à média recente, dependendo dos dados). Esta é uma afirmação testável, não um palpite -- ela vem com critérios de validação e de falsificação.
-- **28 cenários** -- o sistema projetou o que pode acontecer em seguida, combinando premissas de taxa de câmbio (BRL/USD), estimativas de produtividade da safra e níveis de prêmio de exportação. Cada cenário tem uma probabilidade, um intervalo de confiança e um nível de risco.
+- **27 cenários** -- o sistema projetou o que pode acontecer em seguida, combinando premissas de taxa de câmbio (BRL/USD), estimativas de produtividade da safra e níveis de prêmio de exportação. Cada cenário tem uma probabilidade, um intervalo de confiança e um nível de risco.
 - **1 decisão** -- nenhum grupo de cenários que se movem na mesma direção chega à probabilidade mínima, então a recomendação é manter a posição e seguir monitorando. Quando um grupo chega, cada decisão cita o seu cenário, o preço projetado contra o baseline e a probabilidade somada do movimento, e inclui o custo de estar errado nas duas direções.
 - **1 scorecard** -- um por decisão, marcado como pendente: o monitor agro ainda não tem o resultado observado, então não pontua as decisões. Quando houver valores observados (por exemplo, pelo `actuals` do monitor de backtest), a etapa de feedback informa taxa de acerto, erro absoluto médio e viés com sinal.
 
