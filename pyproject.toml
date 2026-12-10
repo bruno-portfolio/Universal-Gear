@@ -89,6 +89,7 @@ select = [
 ]
 ignore = [
     "PLR0913",
+    "PLR0917",
     "PLC0415",
 ]
 
