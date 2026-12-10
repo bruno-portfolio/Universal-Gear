@@ -373,6 +373,7 @@ Projeta múltiplos cenários a partir de hipóteses, cada um com premissas e ní
 | `confidence_interval` | `tuple[float, float]` | obrigatório |
 | `probability` | `float` (0--1) | obrigatório |
 | `probability_method` | `str` | `""` |
+| `interval_method` | `str` | `""` |
 | `risk_level` | `RiskLevel` | obrigatório |
 | `sensitivity` | `dict[str, float]` | `{}` |
 | `source_hypotheses` | `list[UUID]` | obrigatório |
@@ -387,7 +388,7 @@ Projeta múltiplos cenários a partir de hipóteses, cada um com premissas e ní
 
 Validador de modelo `at_least_two_scenarios` -- `scenarios` deve conter pelo menos 2 entradas (`MIN_SCENARIOS = 2`).
 
-Modelos nativos: os cenários do Monte Carlo são faixas de percentil, com `probability` igual à massa da faixa e `confidence_interval` igual ao intervalo da faixa. Os modelos de grade (`conditional`, `agro`, `finance`) normalizam `probability` para que a grade some 1; o baseline carrega a probabilidade do ponto da grade mais próximo dele, já que o baseline pode ficar fora da grade. No `conditional` os pesos são heurísticos (`inverse_distance_to_baseline`). No `agro` e no `finance`, quando `HypothesisResult.history` tem pelo menos 10 valores semanais, cada variação de duas semanas da série no passado, menos a média dessas variações, vai para o cenário cujo movimento projetado é o mais próximo do mesmo lado da margem de alerta de 5% (`historical_frequency_centered`): os cenários além da margem somam a fração das variações passadas que foram tão longe. Isso mede o tamanho dos movimentos, não a direção. Com menos histórico ficam os pesos heurísticos. No `agro`, `sensitivity` é a fatia de cada variável na amplitude do preço projetado ao longo da sua grade.
+Modelos nativos: os cenários do Monte Carlo são faixas de percentil, com `probability` igual à massa da faixa e `confidence_interval` igual ao intervalo da faixa. Os modelos de grade (`conditional`, `agro`, `finance`) normalizam `probability` para que a grade some 1; o baseline carrega a probabilidade do ponto da grade mais próximo dele, já que o baseline pode ficar fora da grade. No `conditional` os pesos são heurísticos (`inverse_distance_to_baseline`). No `agro` e no `finance`, quando `HypothesisResult.history` tem pelo menos 10 valores semanais, cada variação de duas semanas da série no passado, menos a média dessas variações, vai para o cenário cujo movimento projetado é o mais próximo do mesmo lado da margem de alerta de 5% (`historical_frequency_centered`): os cenários além da margem somam a fração das variações passadas que foram tão longe. Isso mede o tamanho dos movimentos, não a direção. Com menos histórico ficam os pesos heurísticos. O `confidence_interval` deles é então a projeção escalada pelos quantis de 5% e 95% dessas variações (`interval_method = "empirical_quantiles_centered"`); com menos histórico é uma faixa fixa em torno da projeção (`fixed_volatility`). No `agro`, `sensitivity` é a fatia de cada variável na amplitude do preço projetado ao longo da sua grade.
 
 ### Exemplo JSON
 

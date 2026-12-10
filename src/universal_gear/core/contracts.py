@@ -279,6 +279,7 @@ class Scenario(BaseModel):
     confidence_interval: tuple[float, float]
     probability: float = Field(ge=0.0, le=1.0)
     probability_method: str = ""
+    interval_method: str = ""
     risk_level: RiskLevel
     sensitivity: dict[str, float] = Field(default_factory=dict)
     source_hypotheses: list[UUID]

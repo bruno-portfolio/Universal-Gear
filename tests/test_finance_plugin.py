@@ -492,6 +492,36 @@ class TestFinanceScenarioEngine:
         assert [s.probability for s in short.scenarios] == [s.probability for s in unseen.scenarios]
         assert {s.probability_method for s in enough.scenarios} == {"historical_frequency_centered"}
 
+    @pytest.mark.offline
+    async def test_finance_interval_scales_projection_by_empirical_quantiles(self):
+        rates = _series_from_changes(TEN, 5.0)
+
+        result = await self._make_engine().simulate(_history_result({"exchange_rate": rates}))
+
+        for scenario in result.scenarios:
+            (rate,) = [
+                a.assumed_value for a in scenario.assumptions if a.variable == "exchange_rate"
+            ]
+            assert scenario.interval_method == "empirical_quantiles_centered"
+            assert scenario.confidence_interval == pytest.approx(
+                (rate * 0.94, rate * 1.06), abs=1e-4
+            )
+
+    @pytest.mark.offline
+    async def test_finance_interval_short_history_is_fixed_volatility(self):
+        rates = _series_from_changes(TEN, 5.0)
+
+        result = await self._make_engine().simulate(_history_result({"exchange_rate": rates[:9]}))
+
+        for scenario in result.scenarios:
+            (rate,) = [
+                a.assumed_value for a in scenario.assumptions if a.variable == "exchange_rate"
+            ]
+            assert scenario.interval_method == "fixed_volatility"
+            assert scenario.confidence_interval == pytest.approx(
+                (rate * 0.92, rate * 1.08), abs=1e-4
+            )
+
 
 # ---------------------------------------------------------------------------
 # Action (Decision Emitter)

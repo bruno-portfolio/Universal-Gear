@@ -50,6 +50,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `ValidationCriterion.holds`, `Condition.holds` and `Hypothesis.evaluate` judge criteria and hypotheses against observed values
 - `HypothesisResult.history` carries the full series of each signal the `agro` and `finance` analyzers saw, so their models can measure past moves
+- `Scenario.interval_method`; `agro` and `finance` intervals are the projection scaled by the empirical 5% and 95% quantiles of the centered changes, or a fixed band (`fixed_volatility`) without enough history
 
 ### Changed
 

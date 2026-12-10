@@ -452,6 +452,32 @@ class TestAgroScenarioEngine:
         assert [s.probability for s in short.scenarios] == [s.probability for s in unseen.scenarios]
         assert {s.probability_method for s in enough.scenarios} == {"historical_frequency_centered"}
 
+    @pytest.mark.offline
+    async def test_agro_interval_scales_projection_by_empirical_quantiles(self):
+        prices = _series_from_changes(TEN, 2000.0)
+
+        result = await self._make_engine().simulate(_price_history_result(prices[-1], prices))
+
+        for scenario in result.scenarios:
+            price = scenario.projected_outcome["price_brl"]
+            assert scenario.interval_method == "empirical_quantiles_centered"
+            assert scenario.confidence_interval == pytest.approx(
+                (price * 0.94, price * 1.06), abs=0.01
+            )
+
+    @pytest.mark.offline
+    async def test_agro_interval_short_history_is_fixed_volatility(self):
+        prices = _series_from_changes(TEN, 2000.0)
+
+        result = await self._make_engine().simulate(_price_history_result(prices[-1], prices[:9]))
+
+        for scenario in result.scenarios:
+            price = scenario.projected_outcome["price_brl"]
+            assert scenario.interval_method == "fixed_volatility"
+            assert scenario.confidence_interval == pytest.approx(
+                (price * 0.88, price * 1.12), abs=0.01
+            )
+
 
 class TestAgroActionEmitter:
     def _make_emitter(self, **kwargs) -> AgroActionEmitter:

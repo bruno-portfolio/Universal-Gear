@@ -90,7 +90,7 @@ class FinanceScenarioEngine(BaseSimulator[FinanceModelConfig]):
         for (exchange, selic), probability in zip(self._grid(), probabilities, strict=True):
             label = f"USD/BRL {exchange:.2f} x SELIC {selic:.2f}%"
             cost_index = self._cost_index(exchange, selic)
-            vol = self.config.volatility
+            interval, interval_method = self._interval(exchange, exchange_changes)
 
             scenarios.append(
                 Scenario(
@@ -113,12 +113,10 @@ class FinanceScenarioEngine(BaseSimulator[FinanceModelConfig]):
                         "selic_rate": round(selic, 2),
                         "cost_index": round(cost_index, 4),
                     },
-                    confidence_interval=(
-                        round(exchange * (1 - vol), 4),
-                        round(exchange * (1 + vol), 4),
-                    ),
+                    confidence_interval=interval,
                     probability=probability,
                     probability_method=probability_method,
+                    interval_method=interval_method,
                     risk_level=self._assess_risk(exchange),
                     sensitivity={
                         "exchange_rate": 0.6,
@@ -136,7 +134,7 @@ class FinanceScenarioEngine(BaseSimulator[FinanceModelConfig]):
         exchange = self.config.baseline_exchange
         selic = self.config.baseline_selic
         cost_index = self._cost_index(exchange, selic)
-        vol = self.config.volatility
+        interval, interval_method = self._interval(exchange, exchange_changes)
         _, probability, probability_method = self._probabilities(exchange_changes, selic_changes)
 
         return Scenario(
@@ -159,12 +157,10 @@ class FinanceScenarioEngine(BaseSimulator[FinanceModelConfig]):
                 "selic_rate": round(selic, 2),
                 "cost_index": round(cost_index, 4),
             },
-            confidence_interval=(
-                round(exchange * (1 - vol), 4),
-                round(exchange * (1 + vol), 4),
-            ),
+            confidence_interval=interval,
             probability=probability,
             probability_method=probability_method,
+            interval_method=interval_method,
             risk_level=RiskLevel.MEDIUM,
             sensitivity={
                 "exchange_rate": 0.6,
@@ -247,6 +243,23 @@ class FinanceScenarioEngine(BaseSimulator[FinanceModelConfig]):
             round(baseline_share, 6),
             HISTORICAL_FREQUENCY,
         )
+
+    def _interval(
+        self, exchange: float, exchange_changes: list[float]
+    ) -> tuple[tuple[float, float], str]:
+        """Range of a projected exchange rate and the method behind it.
+
+        With ``exchange_changes``, the rate scaled by their 5% and 95% quantiles; without, a band
+        of ``volatility`` around it.
+        """
+        if exchange_changes:
+            low, high = (float(q) for q in np.quantile(exchange_changes, [0.05, 0.95]))
+            return (
+                (round(exchange * (1 + low), 4), round(exchange * (1 + high), 4)),
+                "empirical_quantiles_centered",
+            )
+        vol = self.config.volatility
+        return (round(exchange * (1 - vol), 4), round(exchange * (1 + vol), 4)), "fixed_volatility"
 
     def _total_weight(self) -> float:
         return sum(self._weight(exchange, selic) for exchange, selic in self._grid())

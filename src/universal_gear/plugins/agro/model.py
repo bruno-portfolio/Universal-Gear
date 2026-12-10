@@ -85,7 +85,7 @@ class AgroScenarioEngine(BaseSimulator[AgroModelConfig]):
         sensitivity = self._sensitivity()
         for (exchange, harvest, premium), probability in zip(combos, probabilities, strict=True):
             price = self._project_price(exchange, harvest, premium)
-            vol = self.config.volatility
+            interval, interval_method = self._interval(price, changes)
 
             label = self._label(exchange, harvest)
 
@@ -121,12 +121,10 @@ class AgroScenarioEngine(BaseSimulator[AgroModelConfig]):
                             2,
                         ),
                     },
-                    confidence_interval=(
-                        round(price * (1 - vol), 2),
-                        round(price * (1 + vol), 2),
-                    ),
+                    confidence_interval=interval,
                     probability=probability,
                     probability_method=probability_method,
+                    interval_method=interval_method,
                     risk_level=self._assess_risk(price),
                     sensitivity=sensitivity,
                     source_hypotheses=source_ids,
@@ -140,7 +138,7 @@ class AgroScenarioEngine(BaseSimulator[AgroModelConfig]):
         mid_harvest = 1.0
         mid_premium = float(np.median(self.config.export_premium_pct))
         price = self._baseline_price()
-        vol = self.config.volatility
+        interval, interval_method = self._interval(price, changes)
         _, probability, probability_method = self._probabilities(self._combos(), changes)
 
         return Scenario(
@@ -172,12 +170,10 @@ class AgroScenarioEngine(BaseSimulator[AgroModelConfig]):
                     (price - self.config.base_price_brl) / self.config.base_price_brl * 100, 2
                 ),
             },
-            confidence_interval=(
-                round(price * (1 - vol), 2),
-                round(price * (1 + vol), 2),
-            ),
+            confidence_interval=interval,
             probability=probability,
             probability_method=probability_method,
+            interval_method=interval_method,
             risk_level=RiskLevel.MEDIUM,
             sensitivity=self._sensitivity(),
             source_hypotheses=source_ids,
@@ -226,6 +222,21 @@ class AgroScenarioEngine(BaseSimulator[AgroModelConfig]):
             round(self._nearest_weight() / total_weight, 4),
             HEURISTIC_WEIGHTS,
         )
+
+    def _interval(self, price: float, changes: list[float]) -> tuple[tuple[float, float], str]:
+        """Range of a projected price and the method behind it.
+
+        With ``changes``, the price scaled by their 5% and 95% quantiles; without, a band of
+        ``volatility`` around it.
+        """
+        if changes:
+            low, high = (float(q) for q in np.quantile(changes, [0.05, 0.95]))
+            return (
+                (round(price * (1 + low), 2), round(price * (1 + high), 2)),
+                "empirical_quantiles_centered",
+            )
+        vol = self.config.volatility
+        return (round(price * (1 - vol), 2), round(price * (1 + vol), 2)), "fixed_volatility"
 
     def _project_price(self, exchange: float, harvest: float, premium: float) -> float:
         base = self.config.base_price_brl
