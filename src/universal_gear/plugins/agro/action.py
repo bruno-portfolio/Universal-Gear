@@ -81,14 +81,13 @@ class AgroActionEmitter(BaseDecider[AgroConfig]):
         ]
 
     def _filter_downside(self, simulation: SimulationResult) -> list[Scenario]:
-        """Risky scenarios below the margin; they act together like the upside ones."""
+        """Scenarios below the margin; they act together like the upside ones."""
         baseline_price = self._baseline_price(simulation.baseline)
         return [
             s
             for s in simulation.scenarios
             if (
                 not self._is_baseline(s, simulation)
-                and RISK_RANK.get(s.risk_level, 0) >= RISK_RANK[RiskLevel.MEDIUM]
                 and self._scenario_price(s)
                 < baseline_price * (1 - MARGIN_ALERT_THRESHOLD_PCT / 100)
             )

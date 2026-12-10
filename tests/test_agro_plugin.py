@@ -122,6 +122,7 @@ def _make_hypothesis_result(n: int = 1) -> HypothesisResult:
 
 
 TEN = [0.06, 0.06, -0.06, -0.06, 0.0, 0.0, 0.02, -0.02, 0.01, -0.01]
+ONE_IN_TEN = [0.06, -0.06, 0.0, 0.0, 0.0, 0.0, 0.01, -0.01, 0.02, -0.02]
 
 
 def _series_from_changes(changes: list[float], start: float) -> list[float]:
@@ -547,7 +548,7 @@ class TestAgroActionEmitter:
         assert upside[0].name == "big-up"
 
     @pytest.mark.offline
-    async def test_filter_downside_selects_below_threshold_with_risk(self):
+    async def test_filter_downside_selects_below_threshold(self):
         emitter = self._make_emitter()
         sim = self._make_simulation(
             baseline_price=100.0,
@@ -559,8 +560,7 @@ class TestAgroActionEmitter:
         )
 
         downside = emitter._filter_downside(sim)
-        assert len(downside) == 1
-        assert downside[0].name == "big-down"
+        assert [s.name for s in downside] == ["big-down", "low-risk-down"]
 
     @pytest.mark.offline
     async def test_build_hold_recommendation_when_no_signals(self):
@@ -621,6 +621,18 @@ class TestAgroActionEmitter:
         assert decision.decision_type == DecisionType.REPORT
         assert decision.title.startswith("Not enough history")
         assert decision.confidence == 0.5
+
+    @pytest.mark.offline
+    async def test_agro_hold_confidence_counts_downside_mass(self):
+        prices = _series_from_changes(ONE_IN_TEN, 2000.0)
+        engine = AgroScenarioEngine(AgroModelConfig())
+        simulation = await engine.simulate(_price_history_result(prices[-1], prices))
+
+        result = await self._make_emitter().decide(simulation)
+
+        (decision,) = result.decisions
+        assert decision.decision_type == DecisionType.REPORT
+        assert decision.confidence == pytest.approx(0.8)
 
     @pytest.mark.offline
     def test_margin_alert_threshold_constant(self):
