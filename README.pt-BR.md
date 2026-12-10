@@ -53,7 +53,7 @@ ugear run agro         # dados reais de preço de soja do Brasil
 ugear run finance      # taxas de câmbio USD/BRL do BCB
 ```
 
-A saída fica assim:
+`ugear run agro --sample` roda o pipeline agro offline com os dados de amostra inclusos, e a saída fica assim:
 
 ```
 ┌──────── Universal Gear - agro pipeline ───────┐

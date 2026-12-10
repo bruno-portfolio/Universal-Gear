@@ -117,7 +117,7 @@ O esquema JSON completo de cada etapa está documentado em [contracts.pt-BR.md](
 
 **O Universal Gear oferece**: Um pipeline tipado, validado e com seis etapas, com contratos entre cada uma delas. Você implementa a lógica do domínio; o framework cuida da orquestração, validação, observabilidade e feedback.
 
-O sistema de plugins segue um padrão simples. Veja um coletor em cinco linhas:
+O sistema de plugins segue um padrão simples. Veja um coletor:
 
 ```python
 from universal_gear.core.contracts import CollectionResult
@@ -148,7 +148,7 @@ Para um passo a passo completo, veja [plugins.pt-BR.md](plugins.pt-BR.md). Para 
 ugear run agro --sample --output xlsx
 ```
 
-Isso cria um arquivo `.xlsx` com sete abas -- uma por etapa do pipeline mais um dashboard. Abra-o no Excel ou no Google Sheets. Cada aba contém os resultados do pipeline para aquela etapa, com cabeçalhos de coluna e uma linha de resumo. A aba DASHBOARD mostra hipóteses, ações recomendadas, níveis de risco e precisão histórica.
+Isso cria um arquivo `.xlsx` com sete abas -- uma por etapa do pipeline mais um dashboard. Abra-o no Excel ou no Google Sheets. Cada aba contém os resultados do pipeline para aquela etapa, com cabeçalhos de coluna e uma linha de resumo. A aba DASHBOARD resume a execução: total de decisões e decisões acionáveis, taxa de acerto e erro percentual absoluto médio das previsões conferidas (N/A enquanto todas as decisões aguardam o resultado observado), número de fontes degradadas, duração total e status do pipeline.
 
 Você não precisa preencher nada. O pipeline já executou, coletou dados, detectou tendências, projetou cenários e gerou recomendações. Seu trabalho é revisar a aba de decisões, comparar os cenários e agir com base nos alertas.
 

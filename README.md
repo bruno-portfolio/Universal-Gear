@@ -53,7 +53,7 @@ ugear run agro         # real soy price data from Brazil
 ugear run finance      # USD/BRL exchange rates from BCB
 ```
 
-Output looks like this:
+`ugear run agro --sample` runs the agro pipeline offline on the bundled sample data and prints:
 
 ```
 ┌──────── Universal Gear - agro pipeline ───────┐

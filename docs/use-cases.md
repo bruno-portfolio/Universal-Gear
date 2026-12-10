@@ -115,7 +115,7 @@ The full JSON schema for every stage is documented in [contracts.md](contracts.m
 
 **Universal Gear gives you**: A typed, validated, six-stage pipeline with contracts between every stage. You implement the domain logic; the framework handles orchestration, validation, observability, and feedback.
 
-The plugin system follows a simple pattern. Here is a collector in five lines:
+The plugin system follows a simple pattern. Here is a collector:
 
 ```python
 from universal_gear.core.contracts import CollectionResult
@@ -146,7 +146,7 @@ For a complete walkthrough, see [plugins.md](plugins.md). For the data contracts
 ugear run agro --sample --output xlsx
 ```
 
-This creates a `.xlsx` file with seven tabs -- one per pipeline stage plus a dashboard. Open it in Excel or Google Sheets. Each tab contains the pipeline results for that stage, with column headers and a summary row. The DASHBOARD tab shows hypotheses, recommended actions, risk levels, and historical accuracy.
+This creates a `.xlsx` file with seven tabs -- one per pipeline stage plus a dashboard. Open it in Excel or Google Sheets. Each tab contains the pipeline results for that stage, with column headers and a summary row. The DASHBOARD tab sums up the run: total and actionable decisions, hit rate and mean absolute percentage error of the scored predictions (N/A while every decision is pending an observed outcome), number of degraded sources, total duration and pipeline status.
 
 You don't need to fill anything in. The pipeline already ran, collected data, detected trends, projected scenarios, and generated recommendations. Your job is to review the decisions tab, compare the scenarios, and act on the alerts.
 

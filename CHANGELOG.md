@@ -38,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Docs: the `backtest` monitor's `predicted` is the condition threshold, so `error_pct` measures the projection only with `conditional_alert`; with fixed margins the hit is the metric to read
 - README and quickstart sample outputs match `ugear run agro --sample` and `ugear run toy`
 - Docs: `BaseSimulator.simulate` takes `hypotheses`, the built-in plugin table lists `zscore` and `montecarlo`, and DA-03 describes what the pipeline checks between stages instead of promising a type check
+- Docs: the tutorial's collector test runs offline with `httpx.MockTransport`, the xlsx DASHBOARD sheet is described as the export writes it, and the README sample output names `ugear run agro --sample`
 
 ### Added
 

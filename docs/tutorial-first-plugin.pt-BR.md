@@ -152,13 +152,33 @@ Cada assinatura de método e tipo de retorno já está no scaffold. A referênci
 
 ## 6. Escrever Testes
 
-O scaffold gera `tests/test_weather_plugin.py` com um teste de configuração e marcadores TODO. Adicione testes para cada estágio seguindo o padrão dos plugins existentes:
+O scaffold gera `tests/test_weather_plugin.py` com um teste de configuração e marcadores TODO. Adicione testes para cada estágio seguindo o padrão dos plugins existentes. Um teste marcado como `offline` falha se fizer uma requisição HTTP real, então o teste do collector responde à requisição ao Open-Meteo com `httpx.MockTransport`:
 
 ```python
+from functools import partial
+
+import httpx
+import pytest
+
+from universal_gear.plugins.weather.collector import WeatherCollector
+from universal_gear.plugins.weather.config import WeatherConfig
+
+OPEN_METEO_DAILY = {
+    "daily": {
+        "time": ["2024-01-01", "2024-01-02"],
+        "temperature_2m_max": [31.2, 29.8],
+        "precipitation_sum": [0.0, 12.4],
+    }
+}
+
+
 @pytest.mark.offline
 class TestWeatherCollector:
     @pytest.mark.asyncio
-    async def test_collect_returns_events(self):
+    async def test_collect_returns_events(self, monkeypatch):
+        transport = httpx.MockTransport(lambda request: httpx.Response(200, json=OPEN_METEO_DAILY))
+        monkeypatch.setattr(httpx, "AsyncClient", partial(httpx.AsyncClient, transport=transport))
+
         config = WeatherConfig()
         collector = WeatherCollector(config)
         result = await collector.collect()
