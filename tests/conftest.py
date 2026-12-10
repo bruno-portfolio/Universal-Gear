@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import socket
 from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
+import httpx
 import pytest
 
 from universal_gear.core.contracts import (
@@ -39,6 +41,9 @@ from universal_gear.core.contracts import (
     ValidationCriterion,
 )
 
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+
 
 @pytest.fixture(autouse=True)
 def _block_network_for_offline(request, monkeypatch):
@@ -55,6 +60,38 @@ def _block_network_for_offline(request, monkeypatch):
             raise RuntimeError("Offline test attempted to open a network connection")
 
         monkeypatch.setattr(socket, "create_connection", _blocked)
+
+
+@pytest.fixture(autouse=True)
+def _block_http_for_offline(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[list[str]]:
+    """Block httpx transports in tests marked as offline and yield the URLs they were asked for.
+
+    Async httpx does not go through ``socket.create_connection``, so the guard above misses it.
+    Collectors and monitors swallow the raised error, so the teardown assert is what fails the test.
+    """
+    calls: list[str] = []
+    if "offline" in [m.name for m in request.node.iter_markers()]:
+
+        def _record(http_request: httpx.Request) -> None:
+            calls.append(str(http_request.url))
+            raise RuntimeError(f"Offline test attempted an HTTP request to {http_request.url}")
+
+        def _blocked_sync(_transport: httpx.HTTPTransport, http_request: httpx.Request) -> None:
+            _record(http_request)
+
+        async def _blocked_async(
+            _transport: httpx.AsyncHTTPTransport, http_request: httpx.Request
+        ) -> None:
+            _record(http_request)
+
+        monkeypatch.setattr(httpx.HTTPTransport, "handle_request", _blocked_sync)
+        monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", _blocked_async)
+
+    yield calls
+
+    assert not calls, f"Offline test attempted HTTP requests: {calls}"
 
 
 def pytest_configure(config):
