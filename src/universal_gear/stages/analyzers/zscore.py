@@ -28,7 +28,7 @@ MIN_WINDOW_FILL = 3
 class ZScoreAnalyzerConfig(BaseModel):
     """Configuration for rolling z-score detection."""
 
-    window_size: int = DEFAULT_WINDOW_SIZE
+    window_size: int = Field(default=DEFAULT_WINDOW_SIZE, ge=MIN_WINDOW_FILL)
     threshold: float = DEFAULT_ZSCORE_THRESHOLD
     signals_to_watch: list[str] = Field(default_factory=lambda: ["price"])
     validity_days: int = HYPOTHESIS_VALIDITY_DAYS
