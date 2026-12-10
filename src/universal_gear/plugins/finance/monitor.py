@@ -31,7 +31,8 @@ class FinanceMonitor(BaseMonitor[FinanceConfig]):
             scorecard = self._evaluate_decision(dec)
             scorecards.append(scorecard)
 
-        degradations.extend(await self._check_source_drift())
+        if not self.config.sample:
+            degradations.extend(await self._check_source_drift())
 
         accuracy_trend = self._compute_accuracy_trend(scorecards)
 

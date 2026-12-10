@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
+import httpx
 import pytest
 
 from universal_gear.core.contracts import (
@@ -26,6 +27,7 @@ from universal_gear.core.contracts import (
     SimulationResult,
     ValidationCriterion,
 )
+from universal_gear.core.pipeline import Pipeline
 from universal_gear.plugins.finance.action import (
     EXCHANGE_ALERT_THRESHOLD_PCT,
     MIN_PROBABILITY,
@@ -35,6 +37,7 @@ from universal_gear.plugins.finance.analyzer import (
     MIN_STATES_FOR_ANALYSIS,
     FinanceAnalyzer,
 )
+from universal_gear.plugins.finance.collector import BCBCollector
 from universal_gear.plugins.finance.config import (
     INDICATOR_UNITS,
     SGS_SERIES,
@@ -45,6 +48,7 @@ from universal_gear.plugins.finance.model import (
     FinanceScenarioEngine,
 )
 from universal_gear.plugins.finance.monitor import FinanceMonitor
+from universal_gear.plugins.finance.processor import FinanceProcessor
 
 NOW = datetime(2026, 1, 15, 12, 0, 0, tzinfo=UTC)
 
@@ -741,3 +745,32 @@ class TestFinanceCoherenceImprovements:
 
         sc = monitor._evaluate_decision(dec)
         assert monitor._compute_accuracy_trend([sc]) == []
+
+
+# ---------------------------------------------------------------------------
+# Sample (bundled BCB snapshot)
+# ---------------------------------------------------------------------------
+
+
+class TestFinanceSample:
+    @pytest.mark.offline
+    async def test_sample_pipeline_runs_without_network(self, monkeypatch):
+        def _no_network(*_args, **_kwargs):
+            raise AssertionError("sample run opened an httpx.AsyncClient")
+
+        monkeypatch.setattr(httpx, "AsyncClient", _no_network)
+        config = FinanceConfig(sample=True)
+        pipeline = Pipeline(
+            collector=BCBCollector(config),
+            processor=FinanceProcessor(config),
+            analyzer=FinanceAnalyzer(config),
+            model=FinanceScenarioEngine(FinanceModelConfig()),
+            action=FinanceActionEmitter(config),
+            monitor=FinanceMonitor(config),
+        )
+
+        result = await pipeline.run()
+
+        assert result.success, result.error
+        assert len(result.collection.events) > 0
+        assert result.feedback.sources_updated == 0

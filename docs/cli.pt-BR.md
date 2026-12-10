@@ -37,7 +37,7 @@ ugear run <PIPELINE> [OPTIONS]
 | `--fail-fast / --no-fail-fast` |     | `true`     | Aborta o pipeline na primeira falha de estágio (`--no-fail-fast` para continuar).   |
 | `--output`                   | `-o`  | `terminal` | Formato de saída: `terminal` (padrão), `json`, `csv` ou `xlsx`.                    |
 | `--output-file`              |       | `None`     | Caminho do arquivo de saída para export xlsx (padrão: `ugear-<pipeline>-report.xlsx`). |
-| `--sample`                   |       | `false`    | Usa dados de amostra inclusos em vez de APIs ao vivo (modo offline).                |
+| `--sample`                   |       | `false`    | Usa dados de amostra inclusos em vez de APIs ao vivo (modo offline), em `agro` e `finance`. |
 | `--decisions-only`           |       | `false`    | Mostra apenas decisões e histórico de acertos, pula logs de estágios.               |
 | `--all`                      |       | `false`    | Mostra todas as decisões (padrão: top 5 por confiança).                             |
 

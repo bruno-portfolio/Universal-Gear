@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime
+from importlib import resources
 from typing import Any
 
 import httpx
@@ -34,6 +36,9 @@ _SGS_URL = "https://api.bcb.gov.br/dados/serie/bcdata.sgs.{series}/dados"
 
 _REQUEST_TIMEOUT = 30.0
 
+_FIXTURES = "universal_gear.plugins.finance.fixtures"
+_SAMPLE_PTAX = "sample_ptax.json"
+
 
 @register_collector("bcb")
 class BCBCollector(BaseCollector[FinanceConfig]):
@@ -42,6 +47,9 @@ class BCBCollector(BaseCollector[FinanceConfig]):
     async def collect(self) -> CollectionResult:
         events: list[RawEvent] = []
         flags: list[QualityFlag] = []
+
+        if self.config.sample:
+            return self._load_sample()
 
         for indicator in self.config.indicators:
             match indicator:
@@ -72,6 +80,45 @@ class BCBCollector(BaseCollector[FinanceConfig]):
             flags=flags,
             schema_match=not flags or all(f.severity != "critical" for f in flags),
             reliability_score=valid / total if total > 0 else 0.0,
+        )
+
+        return CollectionResult(events=events, quality_report=quality_report)
+
+    def _load_sample(self) -> CollectionResult:
+        """Parse the bundled BCB snapshot with the same parsers as the live fetch."""
+        events: list[RawEvent] = []
+        flags: list[QualityFlag] = []
+
+        for indicator in self.config.indicators:
+            match indicator:
+                case "usd_brl":
+                    ind_events, ind_flags = self._parse_ptax(
+                        _read_fixture(_SAMPLE_PTAX),
+                        _sample_source("bcb-ptax-usd_brl", _SAMPLE_PTAX),
+                    )
+                case "selic" | "ipca":
+                    file_name = f"sample_sgs_{SGS_SERIES[indicator]}.json"
+                    ind_events, ind_flags = self._parse_sgs(
+                        indicator,
+                        _read_fixture(file_name),
+                        _sample_source(f"bcb-sgs-{indicator}", file_name),
+                    )
+                case _:
+                    logger.warning("indicator.unknown", indicator=indicator)
+                    continue
+            events.extend(ind_events)
+            flags.extend(ind_flags)
+
+        valid = sum(1 for e in events if self._is_valid_event(e))
+
+        quality_report = DataQualityReport(
+            source=_sample_source("bcb-finance", _FIXTURES),
+            total_records=len(events),
+            valid_records=valid,
+            flags=flags,
+            schema_match=not flags or all(f.severity != "critical" for f in flags),
+            reliability_score=valid / len(events) if events else 0.0,
+            notes="Bundled snapshot of Banco Central do Brasil data (offline mode)",
         )
 
         return CollectionResult(events=events, quality_report=quality_report)
@@ -124,6 +171,14 @@ class BCBCollector(BaseCollector[FinanceConfig]):
                 )
             )
             return events, flags
+
+        return self._parse_ptax(payload, source)
+
+    def _parse_ptax(
+        self, payload: dict[str, Any], source: SourceMeta
+    ) -> tuple[list[RawEvent], list[QualityFlag]]:
+        events: list[RawEvent] = []
+        flags: list[QualityFlag] = []
 
         records = payload.get("value", [])
         for record in records:
@@ -225,6 +280,14 @@ class BCBCollector(BaseCollector[FinanceConfig]):
             )
             return events, flags
 
+        return self._parse_sgs(indicator, records, source)
+
+    def _parse_sgs(
+        self, indicator: str, records: list[dict[str, Any]], source: SourceMeta
+    ) -> tuple[list[RawEvent], list[QualityFlag]]:
+        events: list[RawEvent] = []
+        flags: list[QualityFlag] = []
+
         for record in records:
             timestamp = _parse_sgs_timestamp(record.get("data"))
             valor = record.get("valor")
@@ -322,6 +385,19 @@ class BCBCollector(BaseCollector[FinanceConfig]):
             )
         valor = event.data.get("valor")
         return valor is not None and isinstance(valor, int | float)
+
+
+def _read_fixture(file_name: str) -> Any:
+    return json.loads(resources.files(_FIXTURES).joinpath(file_name).read_text("utf-8"))
+
+
+def _sample_source(source_id: str, path: str) -> SourceMeta:
+    return SourceMeta(
+        source_id=f"{source_id}-sample",
+        source_type=SourceType.FILE,
+        url_or_path=f"bundled://{path}",
+        reliability=SourceReliability.HIGH,
+    )
 
 
 def _to_bcb_date(iso_date: str) -> str:

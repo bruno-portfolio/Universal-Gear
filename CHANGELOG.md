@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The agro model derives `sensitivity` from its projection and centers the exchange effect on the configured rates
 - Below-mean hypotheses of `agro` and `finance` are confirmed by a fall instead of a rise, normal-range hypotheses are falsified by a breakout in either direction, and falling-cost warnings check for a fall
 - Stage summaries (terminal and CSV) count the baseline once (`baseline + N scenarios` counts only the other scenarios), and the xlsx SIMULAR sheet no longer lists the baseline twice
+- `ugear run finance --sample` runs offline on a bundled BCB snapshot (PTAX and SGS 432/433, Jul–Sep 2026) instead of ignoring the flag and calling the BCB APIs; the monitor skips the PTAX probe in sample mode
 
 ### Added
 

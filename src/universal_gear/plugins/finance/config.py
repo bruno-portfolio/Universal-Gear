@@ -25,6 +25,7 @@ class FinanceConfig(BaseModel):
     date_end: str = Field(default_factory=_today)
     granularity: str = "weekly"
     base_currency: str = "BRL"
+    sample: bool = False
 
 
 # BCB SGS series codes for each indicator

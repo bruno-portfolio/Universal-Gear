@@ -34,7 +34,7 @@ ugear run <PIPELINE> [OPTIONS]
 | `--fail-fast / --no-fail-fast` |     | `true`     | Abort the pipeline on the first stage failure (`--no-fail-fast` to continue). |
 | `--output`                   | `-o`  | `terminal` | Output format: `terminal` (default), `json`, `csv`, or `xlsx`.             |
 | `--output-file`              |       | `None`     | Output file path for xlsx export (default: `ugear-<pipeline>-report.xlsx`). |
-| `--sample`                   |       | `false`    | Use bundled sample data instead of live APIs (offline mode).                |
+| `--sample`                   |       | `false`    | Use bundled sample data instead of live APIs (offline mode), in `agro` and `finance`. |
 | `--decisions-only`           |       | `false`    | Show only decisions and track record, skip stage logs.                      |
 | `--all`                      |       | `false`    | Show all decisions (default: top 5 by confidence).                          |
 

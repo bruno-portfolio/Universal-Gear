@@ -71,7 +71,7 @@ O pipeline `finance` aplica a mesma lógica de seis etapas a dados macroeconômi
 
 O formato de saída é idêntico ao do pipeline agro. O mesmo painel Rich, as mesmas seis etapas, a mesma exportação em JSON. Se você já sabe ler a saída do agro, sabe ler a saída do finance.
 
-> **Nota**: O pipeline `finance` está totalmente implementado com dados do BCB (Banco Central do Brasil). Execute `ugear run finance` para experimentá-lo.
+> **Nota**: O pipeline `finance` está totalmente implementado com dados do BCB (Banco Central do Brasil). Execute `ugear run finance` para experimentá-lo, ou `ugear run finance --sample` para rodá-lo offline com uma cópia de dados do BCB inclusa no pacote.
 
 ---
 

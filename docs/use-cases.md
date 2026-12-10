@@ -69,7 +69,7 @@ The `finance` pipeline applies the same six-stage logic to macroeconomic data:
 
 The output format is identical to the agro pipeline. The same Rich panel, the same six stages, the same JSON export. If you already know how to read agro output, you know how to read finance output.
 
-> **Note**: The `finance` pipeline is fully implemented with data from BCB (Brazilian Central Bank). Run `ugear run finance` to try it.
+> **Note**: The `finance` pipeline is fully implemented with data from BCB (Brazilian Central Bank). Run `ugear run finance` to try it, or `ugear run finance --sample` to run it offline on a bundled BCB snapshot.
 
 ---
 

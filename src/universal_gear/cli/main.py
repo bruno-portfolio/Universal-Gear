@@ -138,6 +138,7 @@ def _run_finance_pipeline(
     fail_fast: bool,
     output: str,
     output_file: str | None = None,
+    sample: bool,
     decisions_only: bool = False,
     show_all: bool = False,
 ) -> None:
@@ -156,7 +157,7 @@ def _run_finance_pipeline(
 
     setup_logging(json_output=json_output, level="DEBUG" if verbose else "INFO")
 
-    config = FinanceConfig()
+    config = FinanceConfig(sample=sample)
 
     pipeline = Pipeline(
         collector=BCBCollector(config),
@@ -421,6 +422,7 @@ def run(
                 fail_fast=fail_fast,
                 output=output,
                 output_file=output_file,
+                sample=sample,
                 decisions_only=decisions_only,
                 show_all=show_all,
             )
