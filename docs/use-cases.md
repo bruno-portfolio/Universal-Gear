@@ -16,26 +16,26 @@ Universal Gear is a decision framework, not a dashboard. It does not just show y
 ugear run agro
 ```
 
-The tool fetches real price data from CEPEA, compresses daily noise into weekly patterns, detects trends, projects scenarios, and produces concrete recommendations -- all in one command. Here is what the output looks like:
+The tool fetches real price data from CEPEA, compresses daily noise into weekly patterns, detects trends, projects scenarios, and produces concrete recommendations -- all in one command. `ugear run agro --sample` runs the same pipeline offline on the bundled sample data (90 daily soy prices, July to early November 2024) and prints:
 
 ```
-+-------- Universal Gear - agro pipeline --------+
-| OK  Observation   12 events | reliability: 1.00 |
-| OK  Compression   3 states | weekly             |
-| OK  Hypothesis    1 hypothesis                   |
-| OK  Simulation    baseline + 27 scenarios        |
-| OK  Decision      1 decision | report            |
-| OK  Feedback      1 scorecard | pending          |
-+-------- SUCCESS - total: 2.1s -------------------+
++-------------- Universal Gear - agro pipeline ---------------+
+| OK   Observation     90 events | reliability: 0.85    0.0s  |
+| OK   Compression     18 states | weekly               0.0s  |
+| OK   Hypothesis      1 hypothesis                     0.0s  |
+| OK   Simulation      baseline + 27 scenarios          0.0s  |
+| OK   Decision        1 decision | report              0.0s  |
+| OK   Feedback        1 scorecard | pending            0.0s  |
++------------------- SUCCESS - total: 0.0s -------------------+
 ```
 
 What each line means:
 
-- **12 events collected with 1.00 reliability** -- your data source is trustworthy. Universal Gear validated every record from CEPEA and none were corrupt or missing. A reliability score below 0.10 would halt the pipeline entirely.
-- **3 weekly states** -- the tool compressed daily price noise into weekly patterns. Instead of staring at 12 individual data points, you now have 3 clean, comparable periods.
-- **1 hypothesis** -- the system detected a falling price trend (or a deviation from the recent mean, depending on the data). This is a testable claim, not a guess -- it comes with validation and falsification criteria.
-- **27 scenarios** -- it projected what could happen next by combining exchange rate assumptions (BRL/USD), harvest yield estimates, and export premium levels. Each scenario has a probability, a confidence interval, and a risk level.
-- **1 decision** -- no group of scenarios moving the same way reaches the minimum probability of its decision type, so the recommendation is to hold and keep monitoring. When a group does, each decision names its scenario, the projected price against the baseline and the combined probability of the move, and includes the cost of being wrong in both directions.
+- **90 events with 0.85 reliability** -- every record in the sample passed validation. The 0.85 is a fixed score given to the bundled sample; a live run scores the share of CEPEA records that passed. A reliability score below 0.10 would halt the pipeline entirely.
+- **18 weekly states** -- the tool compressed daily price noise into weekly patterns. Instead of staring at 90 individual data points, you now have 18 clean, comparable periods.
+- **1 hypothesis** -- on this sample the price shows no deviation from the recent mean and no persistent trend, so the hypothesis is that it stays within its normal range; its 44% confidence is how often the price stayed within 1.5 standard deviations of the mean of the prices before it (7 of 16 weeks). On other data it can be a price trend or a deviation from the recent mean. This is a testable claim, not a guess -- it comes with validation and falsification criteria.
+- **27 scenarios** -- it projected what could happen next by combining exchange rate assumptions (BRL/USD), harvest yield estimates, and export premium levels. Each scenario has a probability, a confidence interval, and a risk level. The probabilities and intervals are measured from the 16 two-week changes of the 18 weekly prices; with fewer than 10 weeks of history the plugin issues a "Not enough history" report instead of deciding.
+- **1 decision** -- no group of scenarios moving the same way reaches the minimum probability of its decision type: beyond the 5% margin the scenarios add up to about 2% upward and 8% downward, against a minimum of 15% on each side. So the recommendation is to hold and keep monitoring, with 90% confidence, the probability that no such move happens. When a group does reach it, each decision names its scenario, the projected price against the baseline and the combined probability of the move, and includes the cost of being wrong in both directions.
 - **1 scorecard** -- one per decision, marked pending: the agro monitor has no observed outcome yet, so it does not score them. Once observed values exist (for example through the backtest monitor's `actuals`), the feedback stage reports hit rate, mean absolute error and signed bias.
 
 **For your BI dashboard**: Export the full result as structured JSON for import into Excel, Power BI, or any other tool:

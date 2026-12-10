@@ -18,26 +18,26 @@ O Universal Gear é um framework de decisão, não um painel de controle. Ele n�
 ugear run agro
 ```
 
-A ferramenta busca dados reais de preços da CEPEA, comprime o ruído diário em padrões semanais, detecta tendências, projeta cenários e produz recomendações concretas -- tudo em um único comando. Veja como é a saída:
+A ferramenta busca dados reais de preços da CEPEA, comprime o ruído diário em padrões semanais, detecta tendências, projeta cenários e produz recomendações concretas -- tudo em um único comando. `ugear run agro --sample` roda o mesmo pipeline offline com os dados de amostra inclusos (90 preços diários de soja, de julho ao início de novembro de 2024), e a saída fica assim:
 
 ```
-+-------- Universal Gear - agro pipeline --------+
-| OK  Observation   12 events | reliability: 1.00 |
-| OK  Compression   3 states | weekly             |
-| OK  Hypothesis    1 hypothesis                   |
-| OK  Simulation    baseline + 27 scenarios        |
-| OK  Decision      1 decision | report            |
-| OK  Feedback      1 scorecard | pending          |
-+-------- SUCCESS - total: 2.1s -------------------+
++-------------- Universal Gear - agro pipeline ---------------+
+| OK   Observation     90 events | reliability: 0.85    0.0s  |
+| OK   Compression     18 states | weekly               0.0s  |
+| OK   Hypothesis      1 hypothesis                     0.0s  |
+| OK   Simulation      baseline + 27 scenarios          0.0s  |
+| OK   Decision        1 decision | report              0.0s  |
+| OK   Feedback        1 scorecard | pending            0.0s  |
++------------------- SUCCESS - total: 0.0s -------------------+
 ```
 
 O que cada linha significa:
 
-- **12 eventos coletados com confiabilidade 1.00** -- sua fonte de dados é confiável. O Universal Gear validou cada registro da CEPEA e nenhum estava corrompido ou ausente. Uma pontuação de confiabilidade abaixo de 0.10 interromperia o pipeline inteiramente.
-- **3 estados semanais** -- a ferramenta comprimiu o ruído diário de preços em padrões semanais. Em vez de ficar olhando para 12 pontos de dados individuais, você agora tem 3 períodos limpos e comparáveis.
-- **1 hipótese** -- o sistema detectou uma tendência de queda nos preços (ou um desvio em relação à média recente, dependendo dos dados). Esta é uma afirmação testável, não um palpite -- ela vem com critérios de validação e de falsificação.
-- **27 cenários** -- o sistema projetou o que pode acontecer em seguida, combinando premissas de taxa de câmbio (BRL/USD), estimativas de produtividade da safra e níveis de prêmio de exportação. Cada cenário tem uma probabilidade, um intervalo de confiança e um nível de risco.
-- **1 decisão** -- nenhum grupo de cenários que se movem na mesma direção chega à probabilidade mínima do seu tipo de decisão, então a recomendação é manter a posição e seguir monitorando. Quando um grupo chega, cada decisão cita o seu cenário, o preço projetado contra o baseline e a probabilidade somada do movimento, e inclui o custo de estar errado nas duas direções.
+- **90 eventos com confiabilidade 0.85** -- todos os registros da amostra passaram na validação. O 0.85 é uma pontuação fixa dada à amostra inclusa; uma execução ao vivo pontua a fração dos registros da CEPEA que passaram. Uma pontuação de confiabilidade abaixo de 0.10 interromperia o pipeline inteiramente.
+- **18 estados semanais** -- a ferramenta comprimiu o ruído diário de preços em padrões semanais. Em vez de ficar olhando para 90 pontos de dados individuais, você agora tem 18 períodos limpos e comparáveis.
+- **1 hipótese** -- nesta amostra o preço não mostra desvio em relação à média recente nem tendência persistente, então a hipótese é que ele fica dentro da faixa normal; a confiança de 44% é a frequência com que o preço ficou a até 1.5 desvios-padrão da média dos preços anteriores (7 de 16 semanas). Com outros dados ela pode ser uma tendência de preço ou um desvio em relação à média recente. Esta é uma afirmação testável, não um palpite -- ela vem com critérios de validação e de falsificação.
+- **27 cenários** -- o sistema projetou o que pode acontecer em seguida, combinando premissas de taxa de câmbio (BRL/USD), estimativas de produtividade da safra e níveis de prêmio de exportação. Cada cenário tem uma probabilidade, um intervalo de confiança e um nível de risco. As probabilidades e os intervalos são medidos a partir das 16 variações de duas semanas dos 18 preços semanais; com menos de 10 semanas de histórico o plugin emite um relatório "Not enough history" em vez de decidir.
+- **1 decisão** -- nenhum grupo de cenários que se movem na mesma direção chega à probabilidade mínima do seu tipo de decisão: além da margem de 5%, os cenários somam cerca de 2% para cima e 8% para baixo, contra um mínimo de 15% de cada lado. Então a recomendação é manter a posição e seguir monitorando, com confiança de 90%, a probabilidade de nenhum desses movimentos acontecer. Quando um grupo chega a ela, cada decisão cita o seu cenário, o preço projetado contra o baseline e a probabilidade somada do movimento, e inclui o custo de estar errado nas duas direções.
 - **1 scorecard** -- um por decisão, marcado como pendente: o monitor agro ainda não tem o resultado observado, então não pontua as decisões. Quando houver valores observados (por exemplo, pelo `actuals` do monitor de backtest), a etapa de feedback informa taxa de acerto, erro absoluto médio e viés com sinal.
 
 **Para o seu painel de BI**: Exporte o resultado completo como JSON estruturado para importar no Excel, Power BI ou qualquer outra ferramenta:
