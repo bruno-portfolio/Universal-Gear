@@ -60,6 +60,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Docs no longer promise entry-point discovery of external plugins, which was never implemented, and the empty `universal_gear.collectors` entry-point table is removed from `pyproject.toml`
 - `agro` and `finance` scenario probabilities are the historical frequency of centered two-week changes of the observed series (`historical_frequency_centered`): they measure how large moves have been, not their direction; with fewer than 8 changes the heuristic grid weights stay (`inverse_distance_to_baseline`)
 - `agro` and `finance` actions issue a report instead of acting when scenario probabilities are heuristic grid weights (history shorter than 10 weekly states)
+- **Breaking:** `FinanceModelConfig.exchange_scenarios` and `selic_scenarios` (absolute levels) are replaced by `exchange_moves_pct` (percent of the observed rate, default −12.5/−7.5/0/+7.5/+12.5) and `selic_moves_pp` (percentage points of the baseline target, default −1/0/+1), so the grid follows the observed levels; the old names are rejected
 
 ## [0.2.0] - 2026-02-08
 

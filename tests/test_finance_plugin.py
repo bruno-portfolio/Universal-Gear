@@ -8,6 +8,7 @@ from uuid import uuid4
 
 import httpx
 import pytest
+from pydantic import ValidationError
 from rich.console import Console
 
 from universal_gear.cli.panels import render_track_record
@@ -342,20 +343,19 @@ class TestFinanceScenarioEngine:
     @pytest.mark.offline
     def test_model_config_defaults(self):
         cfg = FinanceModelConfig()
-        assert cfg.exchange_scenarios == [5.0, 5.5, 6.0, 6.5]
-        assert cfg.selic_scenarios == [12.25, 13.25, 14.25]
+        assert cfg.exchange_moves_pct == [-12.5, -7.5, 0.0, 7.5, 12.5]
+        assert cfg.selic_moves_pp == [-1.0, 0.0, 1.0]
         assert cfg.baseline_exchange == 5.75
         assert cfg.baseline_selic == 13.25
 
     @pytest.mark.offline
-    async def test_generates_12_scenarios_plus_baseline(self):
+    async def test_generates_15_scenarios_plus_baseline(self):
         engine = self._make_engine()
         hr = _make_hypothesis_result(1)
 
         result = await engine.simulate(hr)
 
-        # 4 exchange x 3 selic = 12 + 1 baseline = 13
-        assert len(result.scenarios) == 13
+        assert len(result.scenarios) == 16
         assert result.baseline is not None
         assert result.baseline.name == "baseline (status quo)"
 
@@ -418,7 +418,7 @@ class TestFinanceScenarioEngine:
         result = await self._make_engine().simulate(_make_hypothesis_result(1))
 
         grid = [s.name for s in result.scenarios if s.scenario_id != result.baseline.scenario_id]
-        assert len(grid) == 12
+        assert len(grid) == 15
         assert len(set(grid)) == len(grid)
 
     @pytest.mark.offline
@@ -432,8 +432,49 @@ class TestFinanceScenarioEngine:
         result = await self._make_engine().simulate(hr)
 
         below = [s for s in result.scenarios if s.projected_outcome["exchange_rate"] < 6.30]
-        assert len(below) == 9
+        assert len(below) == 6
         assert all("strengthens" not in s.name for s in below)
+
+    @pytest.mark.offline
+    async def test_finance_grid_follows_observed_rate(self):
+        context = {"exchange_rate": 6.30, "selic_rate": 13.75}
+
+        result = await self._make_engine().simulate(_history_result({}, context))
+
+        moves = (-12.5, -7.5, 0.0, 7.5, 12.5)
+        assert {s.projected_outcome["exchange_rate"] for s in result.scenarios} == {
+            round(6.30 * (1 + move / 100), 4) for move in moves
+        }
+        assert {s.projected_outcome["selic_rate"] for s in result.scenarios} == {
+            12.75,
+            13.75,
+            14.75,
+        }
+
+    @pytest.mark.offline
+    def test_finance_model_config_absolute_grid_names_are_rejected(self):
+        with pytest.raises(ValidationError, match="exchange_scenarios"):
+            FinanceModelConfig(exchange_scenarios=[5.0, 5.5])
+
+    @pytest.mark.offline
+    async def test_finance_baseline_probability_is_the_no_move_share(self):
+        rates = _series_from_changes(TEN, 5.0)
+        hr = _history_result({"exchange_rate": rates}, {"exchange_rate": rates[-1]})
+
+        result = await self._make_engine().simulate(hr)
+
+        base = result.baseline.projected_outcome
+        by_move = {
+            (
+                round(s.projected_outcome["exchange_rate"] / base["exchange_rate"] - 1, 3),
+                s.projected_outcome["selic_rate"] - base["selic_rate"],
+            ): s.probability
+            for s in _grid(result)
+        }
+        assert result.baseline.probability == pytest.approx(0.6)
+        assert by_move[(0.0, 0.0)] == pytest.approx(0.6)
+        assert by_move[(-0.075, 0.0)] == pytest.approx(0.2)
+        assert by_move[(0.075, 0.0)] == pytest.approx(0.2)
 
     @pytest.mark.offline
     async def test_finance_probabilities_follow_past_move_frequency(self):
@@ -466,7 +507,7 @@ class TestFinanceScenarioEngine:
             "exchange_rate": _series_from_changes(TEN, 5.0),
             "selic_rate": [13.25] * 6 + [14.25] * 6,
         }
-        engine = self._make_engine(selic_scenarios=[13.25, 14.25, 15.25])
+        engine = self._make_engine()
 
         result = await engine.simulate(_history_result(history, {"selic_rate": 14.25}))
 

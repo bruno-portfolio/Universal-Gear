@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import numpy as np
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from universal_gear.core.contracts import (
     Assumption,
@@ -36,13 +36,22 @@ DEFAULT_VOLATILITY = 0.08
 
 
 class FinanceModelConfig(BaseModel):
-    """Configuration for finance scenario generation."""
+    """Configuration for finance scenario generation.
 
-    exchange_scenarios: list[float] = Field(
-        default_factory=lambda: [5.0, 5.5, 6.0, 6.5],
+    The grid is relative to the baseline levels, the observed ones when the analyzer passes them
+    and the configured ones otherwise: exchange moves in percent of the baseline rate, SELIC moves
+    in percentage points of the baseline target. The exchange moves need one on each side of the
+    5% alert margin plus one within it; otherwise past changes on a missing side go to the nearest
+    move of another side.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    exchange_moves_pct: list[float] = Field(
+        default_factory=lambda: [-12.5, -7.5, 0.0, 7.5, 12.5],
     )
-    selic_scenarios: list[float] = Field(
-        default_factory=lambda: [12.25, 13.25, 14.25],
+    selic_moves_pp: list[float] = Field(
+        default_factory=lambda: [-1.0, 0.0, 1.0],
     )
     baseline_exchange: float = 5.75
     baseline_selic: float = 13.25
@@ -180,10 +189,11 @@ class FinanceScenarioEngine(BaseSimulator[FinanceModelConfig]):
         return 1.0 + fx_impact * 0.6 + rate_impact * 0.4
 
     def _exchange_levels(self) -> list[float]:
-        return self.config.exchange_scenarios
+        base = self.config.baseline_exchange
+        return [base * (1 + move / 100) for move in self.config.exchange_moves_pct]
 
     def _selic_levels(self) -> list[float]:
-        return self.config.selic_scenarios
+        return [self.config.baseline_selic + move for move in self.config.selic_moves_pp]
 
     def _grid(self) -> list[tuple[float, float]]:
         return [
