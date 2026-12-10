@@ -130,6 +130,7 @@ def _make_hypothesis_result(n: int = 1) -> HypothesisResult:
 TEN = [0.06, 0.06, -0.06, -0.06, 0.0, 0.0, 0.02, -0.02, 0.01, -0.01]
 ONE_IN_TEN = [0.06, -0.06, 0.0, 0.0, 0.0, 0.0, 0.01, -0.01, 0.02, -0.02]
 BIG = [0.12, -0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+QUIET = [0.02, -0.02, 0.01, -0.01, 0.0, 0.0, 0.03, -0.03, 0.01, -0.01]
 
 
 def _series_from_changes(changes: list[float], start: float) -> list[float]:
@@ -505,10 +506,10 @@ class TestFinanceScenarioEngine:
             ): s.probability
             for s in _grid(result)
         }
-        assert result.baseline.probability == pytest.approx(0.6)
-        assert by_move[(0.0, 0.0)] == pytest.approx(0.6)
-        assert by_move[(-0.075, 0.0)] == pytest.approx(0.2)
-        assert by_move[(0.075, 0.0)] == pytest.approx(0.2)
+        assert result.baseline.probability == pytest.approx((6 + 1 / 3) / 11, abs=1e-6)
+        assert by_move[(0.0, 0.0)] == pytest.approx((6 + 1 / 3) / 11, abs=1e-6)
+        assert by_move[(-0.075, 0.0)] == pytest.approx((2 + 1 / 3) / 11, abs=1e-6)
+        assert by_move[(0.075, 0.0)] == pytest.approx((2 + 1 / 3) / 11, abs=1e-6)
 
     @pytest.mark.offline
     async def test_finance_probabilities_follow_past_move_frequency(self):
@@ -522,8 +523,8 @@ class TestFinanceScenarioEngine:
         down = [s for s in grid if s.projected_outcome["exchange_rate"] < base * 0.95]
         assert {s.probability_method for s in result.scenarios} == {"historical_frequency_centered"}
         assert sum(s.probability for s in grid) == pytest.approx(1.0)
-        assert sum(s.probability for s in up) == pytest.approx(0.2)
-        assert sum(s.probability for s in down) == pytest.approx(0.2)
+        assert sum(s.probability for s in up) == pytest.approx((2 + 1 / 3) / 11, abs=1e-6)
+        assert sum(s.probability for s in down) == pytest.approx((2 + 1 / 3) / 11, abs=1e-6)
 
     @pytest.mark.offline
     async def test_finance_probabilities_without_selic_history_stay_on_baseline_selic(self):
@@ -790,7 +791,9 @@ class TestFinanceActionEmitter:
         result = await _decisions_from_changes(ONE_IN_TEN)
 
         assert _decision_kinds(result) == {(DecisionType.ALERT, "Exposure alert"): 6}
-        assert [d.confidence for d in result.decisions] == pytest.approx([0.1] * 6)
+        assert [d.confidence for d in result.decisions] == pytest.approx(
+            [(1 + 1 / 3) / 11] * 6, abs=1e-4
+        )
 
     @pytest.mark.offline
     async def test_finance_decisions_two_moves_in_ten_hedge_and_alert(self):
@@ -800,7 +803,9 @@ class TestFinanceActionEmitter:
             (DecisionType.RECOMMENDATION, "Hedge recommendation"): 6,
             (DecisionType.ALERT, "Exposure alert"): 6,
         }
-        assert [d.confidence for d in result.decisions] == pytest.approx([0.2] * 12)
+        assert [d.confidence for d in result.decisions] == pytest.approx(
+            [(2 + 1 / 3) / 11] * 12, abs=1e-4
+        )
 
     @pytest.mark.offline
     async def test_finance_decisions_move_beyond_ten_percent_warns_cost(self):
@@ -810,7 +815,21 @@ class TestFinanceActionEmitter:
             (DecisionType.ALERT, "Exposure alert"): 6,
             (DecisionType.TRIGGER, "Cost impact warning"): 4,
         }
-        assert [d.confidence for d in result.decisions] == pytest.approx([0.1] * 10)
+        alerts = [d.confidence for d in result.decisions if d.decision_type == DecisionType.ALERT]
+        warnings = [
+            d.confidence for d in result.decisions if d.decision_type == DecisionType.TRIGGER
+        ]
+        assert alerts == pytest.approx([(1 + 1 / 3) / 11] * 6, abs=1e-4)
+        assert warnings == pytest.approx([1 / 11] * 4, abs=1e-4)
+
+    @pytest.mark.offline
+    async def test_finance_hold_without_moves_beyond_the_margin_stays_below_certainty(self):
+        result = await _decisions_from_changes(QUIET)
+
+        (decision,) = result.decisions
+        assert decision.decision_type == DecisionType.REPORT
+        assert decision.confidence == pytest.approx(1 - 2 * (1 / 3) / 11, abs=1e-4)
+        assert decision.confidence < 1
 
     @pytest.mark.offline
     async def test_finance_hedge_min_probability_is_configurable(self):

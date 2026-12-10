@@ -429,16 +429,16 @@ class TestAgroScenarioEngine:
         up = [s for s in grid if s.projected_outcome["price_brl"] > base * 1.05]
         down = [s for s in grid if s.projected_outcome["price_brl"] < base * 0.95]
         assert {s.probability_method for s in result.scenarios} == {"historical_frequency_centered"}
-        assert sum(s.probability for s in grid) == pytest.approx(1.0)
-        assert sum(s.probability for s in up) == pytest.approx(0.2)
-        assert sum(s.probability for s in down) == pytest.approx(0.2)
+        assert sum(s.probability for s in grid) == pytest.approx(1.0, abs=1e-5)
+        assert sum(s.probability for s in up) == pytest.approx((2 + 1 / 3) / 11, abs=1e-6)
+        assert sum(s.probability for s in down) == pytest.approx((2 + 1 / 3) / 11, abs=1e-6)
         assert {s.name: s.probability for s in up if s.probability} == {
-            "mid FX x weak harvest + premium 3%": pytest.approx(0.2)
+            "mid FX x weak harvest + premium 3%": pytest.approx((2 + 1 / 3) / 11, abs=1e-6)
         }
         assert {s.name: s.probability for s in down if s.probability} == {
-            "mid FX x strong harvest + premium 3%": pytest.approx(0.2)
+            "mid FX x strong harvest + premium 3%": pytest.approx((2 + 1 / 3) / 11, abs=1e-6)
         }
-        assert result.baseline.probability == pytest.approx(0.2)
+        assert result.baseline.probability == pytest.approx((2 + 1 / 3) / 11, abs=1e-6)
 
     @pytest.mark.offline
     async def test_agro_probabilities_ignore_the_drift_of_the_window(self):
@@ -450,8 +450,8 @@ class TestAgroScenarioEngine:
         grid = [s for s in result.scenarios if s.scenario_id != result.baseline.scenario_id]
         up = [s for s in grid if s.projected_outcome["price_brl"] > base * 1.05]
         down = [s for s in grid if s.projected_outcome["price_brl"] < base * 0.95]
-        assert sum(s.probability for s in up) == pytest.approx(0.2)
-        assert sum(s.probability for s in down) == pytest.approx(0.2)
+        assert sum(s.probability for s in up) == pytest.approx((2 + 1 / 3) / 11, abs=1e-6)
+        assert sum(s.probability for s in down) == pytest.approx((2 + 1 / 3) / 11, abs=1e-6)
 
     @pytest.mark.offline
     async def test_agro_probabilities_short_history_keep_grid_weights(self):
@@ -644,7 +644,7 @@ class TestAgroActionEmitter:
 
         (decision,) = result.decisions
         assert decision.decision_type == DecisionType.REPORT
-        assert decision.confidence == pytest.approx(0.8)
+        assert decision.confidence == pytest.approx(1 - 2 * (1 + 1 / 3) / 11, abs=1e-4)
 
     @pytest.mark.offline
     async def test_agro_decisions_two_moves_in_ten_act_both_ways(self):
@@ -659,7 +659,9 @@ class TestAgroActionEmitter:
             (DecisionType.RECOMMENDATION, "Commercialisation opportunity"): 6,
             (DecisionType.ALERT, "Downside risk"): 6,
         }
-        assert [d.confidence for d in result.decisions] == pytest.approx([0.2] * 12)
+        assert [d.confidence for d in result.decisions] == pytest.approx(
+            [(2 + 1 / 3) / 11] * 12, abs=1e-4
+        )
 
     @pytest.mark.offline
     async def test_agro_min_probability_is_configurable(self):
@@ -672,7 +674,9 @@ class TestAgroActionEmitter:
 
         kinds = Counter((d.decision_type, d.title.split(":")[0]) for d in result.decisions)
         assert kinds == {(DecisionType.RECOMMENDATION, "Commercialisation opportunity"): 6}
-        assert [d.confidence for d in result.decisions] == pytest.approx([0.1] * 6)
+        assert [d.confidence for d in result.decisions] == pytest.approx(
+            [(1 + 1 / 3) / 11] * 6, abs=1e-4
+        )
 
     @pytest.mark.offline
     def test_margin_alert_threshold_constant(self):

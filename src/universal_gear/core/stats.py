@@ -91,26 +91,33 @@ def move_shares(
 
     Each change goes to the nearest move, and moves equally near split it equally. With a
     ``margin``, a change only goes to a move on its own side: up above ``margin``, down below
-    ``-margin``, within otherwise. The shares of the moves on one side then add up to the share of
-    the changes on that side. A change whose side has no move goes to the nearest move of all.
+    ``-margin``, within otherwise. A change whose side has no move goes to the nearest move of all.
     Without a margin there are no sides.
+
+    With a margin, one pseudo-observation joins the ``n`` changes, split in thirds at 0, just above
+    ``margin`` and just below ``-margin`` and assigned like them, so each third lands on its side's
+    move nearest to the margin (to 0 within). A finite window cannot rule a move out: a side never
+    seen gets ``(1/3) / (n + 1)`` instead of 0, and a side seen ``k`` times ``(k + 1/3) / (n + 1)``.
 
     Raises:
         ValueError: If ``changes`` or ``moves`` is empty.
     """
     if len(changes) == 0 or len(moves) == 0:
         raise ValueError("move_shares needs at least one change and one move")
+    edge = None if margin is None else margin * (1 + 1e-9)
+    pseudo = [] if edge is None else [0.0, edge, -edge]
+    weighted = [(float(change), 1.0) for change in changes] + [(p, 1 / 3) for p in pseudo]
     targets = np.asarray(moves, dtype=float)
     target_sides = _side(targets, margin)
     shares = np.zeros(len(targets))
-    for change in changes:
+    for change, weight in weighted:
         distance = np.abs(targets - change)
         same_side = target_sides == _side(np.asarray(change, dtype=float), margin)
         if same_side.any():
             distance = np.where(same_side, distance, np.inf)
         nearest = np.isclose(distance, distance.min())
-        shares[nearest] += 1 / nearest.sum()
-    return [float(share) for share in shares / len(changes)]
+        shares[nearest] += weight / nearest.sum()
+    return [float(share) for share in shares / (len(changes) + len(pseudo) / 3)]
 
 
 def _side(values: np.ndarray, margin: float | None) -> np.ndarray:

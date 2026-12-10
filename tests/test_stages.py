@@ -369,11 +369,15 @@ class TestMoveStatistics:
 
         shares = move_shares(changes, moves, 0.05)
 
-        assert shares == pytest.approx([0, 0.125, 0.5, 0.25, 0.125])
+        assert shares == pytest.approx(
+            [0, (1 + 1 / 3) / 9, (4 + 1 / 3) / 9, (2 + 1 / 3) / 9, 1 / 9]
+        )
 
     @pytest.mark.offline
     def test_move_shares_change_stays_on_its_side_of_the_margin(self):
-        assert move_shares([0.051], [0.04, 0.10], 0.05) == [0.0, 1.0]
+        assert move_shares([0.051], [0.04, 0.10], 0.05) == pytest.approx(
+            [(2 / 3) / 2, (1 + 1 / 3) / 2]
+        )
         assert move_shares([0.051], [0.04, 0.10]) == [1.0, 0.0]
 
     @pytest.mark.offline
@@ -382,7 +386,16 @@ class TestMoveStatistics:
 
     @pytest.mark.offline
     def test_move_shares_side_without_move_goes_to_nearest(self):
-        assert move_shares([-0.08], [0.0, 0.075], 0.05) == [1.0, 0.0]
+        assert move_shares([-0.08], [0.0, 0.075], 0.05) == pytest.approx(
+            [(1 + 2 / 3) / 2, (1 / 3) / 2]
+        )
+
+    @pytest.mark.offline
+    def test_move_shares_pseudo_observation_never_zero(self):
+        shares = move_shares([0.0], [-0.075, 0.0, 0.075], 0.05)
+
+        assert all(share > 0 for share in shares)
+        assert shares == pytest.approx([(1 / 3) / 2, (1 + 1 / 3) / 2, (1 / 3) / 2])
 
     @pytest.mark.offline
     def test_move_shares_empty_input_raises(self):
