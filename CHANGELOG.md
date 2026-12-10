@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `agro` and `finance` monitors attach source degradations to every scorecard, and the terminal panel and xlsx dashboard count each degraded source once
 - The xlsx OBSERVAR sheet shows one column per collected field with its raw value, instead of empty description, value and unit columns
 - The decision panel reports how many scenarios each group covers instead of an "N of M scenarios" total that counted decisions
+- Docs: Python examples run against the current API: pipelines are built from stage instances (`Pipeline.from_config` and `from universal_gear import Pipeline` do not exist), `CollectionResult` is imported from `universal_gear.core.contracts`, and the custom collector returns `events` and `quality_report`
 
 ### Added
 

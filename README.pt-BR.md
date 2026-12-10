@@ -113,6 +113,8 @@ O Universal Gear é agnóstico de domínio no seu núcleo. Os pipelines `toy` e 
 Registre um coletor, processador, analisador ou qualquer outro estágio com um único decorator:
 
 ```python
+from universal_gear.core.contracts import CollectionResult
+from universal_gear.core.interfaces import BaseCollector
 from universal_gear.core.registry import register_collector
 
 @register_collector("my_source")

@@ -29,10 +29,11 @@ All base classes live in `universal_gear.core.interfaces`. Each one is generic o
 | `BaseDecider[ConfigT]` | `async def decide(self, simulation: SimulationResult) -> DecisionResult` |
 | `BaseMonitor[ConfigT]` | `async def evaluate(self, decision: DecisionResult) -> FeedbackResult` |
 
-Every base class inherits from `BaseStage`, which accepts a `config: ConfigT` argument in its `__init__`. This config object is stored as `self.config` and is available throughout the plugin's lifecycle.
+Every base class inherits from `BaseStage`, which accepts a `config: ConfigT` argument in its `__init__`. This config object is stored as `self.config` and is available throughout the plugin's lifecycle. The result types live in `universal_gear.core.contracts`.
 
 ```python
-from universal_gear.core.interfaces import BaseCollector, CollectionResult
+from universal_gear.core.contracts import CollectionResult
+from universal_gear.core.interfaces import BaseCollector
 
 class MyCollector(BaseCollector[MyConfig]):
     # self.config is automatically set by BaseStage.__init__
@@ -47,8 +48,9 @@ class MyCollector(BaseCollector[MyConfig]):
 For plugins that live inside the Universal Gear codebase (or in your application code), the simplest registration method is a decorator. Decorators are available from `universal_gear.core.registry`:
 
 ```python
+from universal_gear.core.contracts import CollectionResult
+from universal_gear.core.interfaces import BaseCollector
 from universal_gear.core.registry import register_collector
-from universal_gear.core.interfaces import BaseCollector, CollectionResult
 
 @register_collector("my_source")
 class MyCollector(BaseCollector[MyConfig]):
@@ -120,9 +122,16 @@ class RandomSourceConfig(BaseModel):
 ```python
 # my_plugin/collector.py
 import random
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
-from universal_gear.core.interfaces import BaseCollector, CollectionResult
+from universal_gear.core.contracts import (
+    CollectionResult,
+    DataQualityReport,
+    RawEvent,
+    SourceMeta,
+    SourceType,
+)
+from universal_gear.core.interfaces import BaseCollector
 from universal_gear.core.registry import register_collector
 from my_plugin.config import RandomSourceConfig
 
@@ -137,37 +146,60 @@ class RandomSourceCollector(BaseCollector[RandomSourceConfig]):
 
         data_points = [random.gauss(0, 1) for _ in range(self.config.num_points)]
 
+        source = SourceMeta(source_id="random_source", source_type=SourceType.SYNTHETIC)
+        start = datetime.now(timezone.utc) - timedelta(days=len(data_points))
+        events = [
+            RawEvent(source=source, timestamp=start + timedelta(days=i), data={"price": value})
+            for i, value in enumerate(data_points)
+        ]
+
         return CollectionResult(
-            source="random_source",
-            timestamp=datetime.now(timezone.utc),
-            data=data_points,
-            metadata={"num_points": self.config.num_points, "seed": self.config.seed},
+            events=events,
+            quality_report=DataQualityReport(
+                source=source,
+                total_records=len(events),
+                valid_records=len(events),
+            ),
         )
 ```
+
+A `CollectionResult` holds the `events` and a `quality_report`. Each point becomes a daily `RawEvent` under `price`, the signal `zscore` and `seasonal` watch by default.
 
 ### Use in a Pipeline
 
 ```python
 # main.py
+import asyncio
+
 from universal_gear.core.pipeline import Pipeline
+from universal_gear.stages.actions.alert import AlertConfig, ConditionalAlertEmitter
+from universal_gear.stages.analyzers.seasonal import (
+    SeasonalAnalyzerConfig,
+    SeasonalAnomalyDetector,
+)
+from universal_gear.stages.models.conditional import (
+    ConditionalModelConfig,
+    ConditionalScenarioEngine,
+)
+from universal_gear.stages.monitors.backtest import BacktestConfig, BacktestMonitor
+from universal_gear.stages.processors.aggregator import AggregatorConfig, AggregatorProcessor
+from my_plugin.collector import RandomSourceCollector
+from my_plugin.config import RandomSourceConfig
 
-pipeline = Pipeline.from_config({
-    "collector": {
-        "plugin": "random_source",
-        "config": {
-            "num_points": 500,
-            "seed": 42,
-        },
-    },
-    "processor": {"plugin": "aggregator"},
-    "analyzer": {"plugin": "seasonal_anomaly"},
-    "model": {"plugin": "conditional_scenario"},
-    "action": {"plugin": "conditional_alert"},
-    "monitor": {"plugin": "backtest"},
-})
+pipeline = Pipeline(
+    collector=RandomSourceCollector(RandomSourceConfig(num_points=500, seed=42)),
+    processor=AggregatorProcessor(AggregatorConfig()),
+    analyzer=SeasonalAnomalyDetector(SeasonalAnalyzerConfig()),
+    model=ConditionalScenarioEngine(ConditionalModelConfig()),
+    action=ConditionalAlertEmitter(AlertConfig()),
+    monitor=BacktestMonitor(BacktestConfig()),
+)
 
-result = await pipeline.run()
+result = asyncio.run(pipeline.run())
+print(result.success, result.error)
 ```
+
+With seed 42 the latest week does not stand out against the same phase of past cycles, so `seasonal` emits no hypothesis and the run stops at the hypothesis transition gate, printing `False Pipeline failed at 'hypothesis': No hypotheses generated`. On data where it finds a deviation, the run goes through all six stages and `result.success` is `True`.
 
 ---
 

@@ -95,21 +95,32 @@ ugear plugins list
 ## Use o Pipeline a Partir do Python
 
 ```python
-from universal_gear import Pipeline
+import asyncio
 
-pipeline = Pipeline.from_config({
-    "collector": {"plugin": "synthetic"},
-    "processor": {"plugin": "aggregator"},
-    "analyzer": {"plugin": "seasonal_anomaly"},
-    "model": {"plugin": "conditional_scenario"},
-    "action": {"plugin": "conditional_alert"},
-    "monitor": {"plugin": "backtest"},
-})
+from universal_gear.core.pipeline import Pipeline
+from universal_gear.stages.actions.alert import AlertConfig, ConditionalAlertEmitter
+from universal_gear.stages.analyzers.zscore import ZScoreAnalyzerConfig, ZScoreDetector
+from universal_gear.stages.collectors.synthetic import SyntheticCollector, SyntheticCollectorConfig
+from universal_gear.stages.models.conditional import (
+    ConditionalModelConfig,
+    ConditionalScenarioEngine,
+)
+from universal_gear.stages.monitors.backtest import BacktestConfig, BacktestMonitor
+from universal_gear.stages.processors.aggregator import AggregatorConfig, AggregatorProcessor
 
-result = await pipeline.run()
+pipeline = Pipeline(
+    collector=SyntheticCollector(SyntheticCollectorConfig()),
+    processor=AggregatorProcessor(AggregatorConfig(domain="toy")),
+    analyzer=ZScoreDetector(ZScoreAnalyzerConfig()),
+    model=ConditionalScenarioEngine(ConditionalModelConfig()),
+    action=ConditionalAlertEmitter(AlertConfig()),
+    monitor=BacktestMonitor(BacktestConfig()),
+)
+
+result = asyncio.run(pipeline.run())
 ```
 
-Cada estágio passa sua saída tipada para o próximo. O pipeline valida os contratos entre os estágios em tempo de execução.
+Estes são os estágios do `ugear run toy`, cada um criado com sua configuração. Cada estágio passa sua saída tipada para o próximo. O pipeline valida os contratos entre os estágios em tempo de execução.
 
 ---
 
@@ -118,7 +129,8 @@ Cada estágio passa sua saída tipada para o próximo. O pipeline valida os cont
 Cada estágio possui uma classe base correspondente e um decorador de registro. Para criar um coletor personalizado, por exemplo:
 
 ```python
-from universal_gear.core.interfaces import BaseCollector, CollectionResult
+from universal_gear.core.contracts import CollectionResult
+from universal_gear.core.interfaces import BaseCollector
 from universal_gear.core.registry import register_collector
 
 @register_collector("my_source")

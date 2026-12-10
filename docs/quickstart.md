@@ -93,21 +93,32 @@ ugear plugins list
 ## Use the Pipeline from Python
 
 ```python
-from universal_gear import Pipeline
+import asyncio
 
-pipeline = Pipeline.from_config({
-    "collector": {"plugin": "synthetic"},
-    "processor": {"plugin": "aggregator"},
-    "analyzer": {"plugin": "seasonal_anomaly"},
-    "model": {"plugin": "conditional_scenario"},
-    "action": {"plugin": "conditional_alert"},
-    "monitor": {"plugin": "backtest"},
-})
+from universal_gear.core.pipeline import Pipeline
+from universal_gear.stages.actions.alert import AlertConfig, ConditionalAlertEmitter
+from universal_gear.stages.analyzers.zscore import ZScoreAnalyzerConfig, ZScoreDetector
+from universal_gear.stages.collectors.synthetic import SyntheticCollector, SyntheticCollectorConfig
+from universal_gear.stages.models.conditional import (
+    ConditionalModelConfig,
+    ConditionalScenarioEngine,
+)
+from universal_gear.stages.monitors.backtest import BacktestConfig, BacktestMonitor
+from universal_gear.stages.processors.aggregator import AggregatorConfig, AggregatorProcessor
 
-result = await pipeline.run()
+pipeline = Pipeline(
+    collector=SyntheticCollector(SyntheticCollectorConfig()),
+    processor=AggregatorProcessor(AggregatorConfig(domain="toy")),
+    analyzer=ZScoreDetector(ZScoreAnalyzerConfig()),
+    model=ConditionalScenarioEngine(ConditionalModelConfig()),
+    action=ConditionalAlertEmitter(AlertConfig()),
+    monitor=BacktestMonitor(BacktestConfig()),
+)
+
+result = asyncio.run(pipeline.run())
 ```
 
-Each stage passes its typed output to the next. The pipeline validates contracts between stages at runtime.
+These are the stages of `ugear run toy`, each built with its config. Each stage passes its typed output to the next. The pipeline validates contracts between stages at runtime.
 
 ---
 
@@ -116,7 +127,8 @@ Each stage passes its typed output to the next. The pipeline validates contracts
 Every stage has a corresponding base class and registration decorator. To create a custom collector, for example:
 
 ```python
-from universal_gear.core.interfaces import BaseCollector, CollectionResult
+from universal_gear.core.contracts import CollectionResult
+from universal_gear.core.interfaces import BaseCollector
 from universal_gear.core.registry import register_collector
 
 @register_collector("my_source")

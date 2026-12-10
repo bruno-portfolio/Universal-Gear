@@ -39,7 +39,7 @@ A seta tracejada de **Feedback** de volta para **Observation** representa o cicl
 |---------|--------------------------------------------|
 | Package | `universal_gear`                           |
 | Repo    | `universal-gear`                           |
-| Import  | `from universal_gear import Pipeline, stages` |
+| Import  | `from universal_gear.core.pipeline import Pipeline` |
 | CLI     | `ugear`                                    |
 
 O pacote Python segue a convenção PEP 8 com underscores (`universal_gear`), enquanto o repositório utiliza a convenção kebab-case comum no GitHub (`universal-gear`). O ponto de entrada CLI é um alias curto (`ugear`) para uso ergonômico no terminal.
@@ -53,6 +53,10 @@ Cada estágio do pipeline define uma interface abstrata (ABC). Implementações 
 **Registro interno** utiliza um decorador:
 
 ```python
+from universal_gear.core.contracts import CollectionResult
+from universal_gear.core.interfaces import BaseCollector
+from universal_gear.core.registry import register_collector
+
 @register_collector("name")
 class MyCollector(BaseCollector):
     async def collect(self) -> CollectionResult:
@@ -75,7 +79,7 @@ Esse padrão se aplica uniformemente a todos os seis tipos de estágio (`collect
 O objeto `Pipeline` recebe um plugin concreto por estágio. Ele passa a saída tipada de cada estágio como entrada para o próximo, validando os contratos entre estágios em tempo de execução.
 
 ```python
-from universal_gear import Pipeline
+from universal_gear.core.pipeline import Pipeline
 
 pipeline = Pipeline(
     collector=...,

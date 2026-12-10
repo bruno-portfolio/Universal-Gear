@@ -120,7 +120,8 @@ O esquema JSON completo de cada etapa está documentado em [contracts.pt-BR.md](
 O sistema de plugins segue um padrão simples. Veja um coletor em cinco linhas:
 
 ```python
-from universal_gear.core.interfaces import BaseCollector, CollectionResult
+from universal_gear.core.contracts import CollectionResult
+from universal_gear.core.interfaces import BaseCollector
 from universal_gear.core.registry import register_collector
 
 @register_collector("my_domain")

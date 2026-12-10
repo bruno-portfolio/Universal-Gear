@@ -37,7 +37,7 @@ The dashed arrow from **Feedback** back to **Observation** represents the feedba
 |---------|--------------------------------------------|
 | Package | `universal_gear`                           |
 | Repo    | `universal-gear`                           |
-| Import  | `from universal_gear import Pipeline, stages` |
+| Import  | `from universal_gear.core.pipeline import Pipeline` |
 | CLI     | `ugear`                                    |
 
 The Python package follows PEP 8 underscore convention (`universal_gear`), while the repository uses the kebab-case convention common on GitHub (`universal-gear`). The CLI entry point is a short alias (`ugear`) for ergonomic shell usage.
@@ -51,6 +51,10 @@ Each pipeline stage defines an abstract interface (ABC). Concrete implementation
 **Built-in registration** uses a decorator:
 
 ```python
+from universal_gear.core.contracts import CollectionResult
+from universal_gear.core.interfaces import BaseCollector
+from universal_gear.core.registry import register_collector
+
 @register_collector("name")
 class MyCollector(BaseCollector):
     async def collect(self) -> CollectionResult:
@@ -73,7 +77,7 @@ This pattern applies uniformly to all six stage types (`collectors`, `processors
 The `Pipeline` object receives one concrete plugin per stage. It passes the typed output of each stage as input to the next, validating the contracts between stages at runtime.
 
 ```python
-from universal_gear import Pipeline
+from universal_gear.core.pipeline import Pipeline
 
 pipeline = Pipeline(
     collector=...,

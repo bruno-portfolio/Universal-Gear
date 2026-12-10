@@ -113,6 +113,8 @@ Universal Gear is domain-agnostic at its core. The `toy` and `agro` pipelines ar
 Register a custom collector, processor, analyzer, or any other stage with a single decorator:
 
 ```python
+from universal_gear.core.contracts import CollectionResult
+from universal_gear.core.interfaces import BaseCollector
 from universal_gear.core.registry import register_collector
 
 @register_collector("my_source")

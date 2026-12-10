@@ -118,7 +118,8 @@ The full JSON schema for every stage is documented in [contracts.md](contracts.m
 The plugin system follows a simple pattern. Here is a collector in five lines:
 
 ```python
-from universal_gear.core.interfaces import BaseCollector, CollectionResult
+from universal_gear.core.contracts import CollectionResult
+from universal_gear.core.interfaces import BaseCollector
 from universal_gear.core.registry import register_collector
 
 @register_collector("my_domain")
