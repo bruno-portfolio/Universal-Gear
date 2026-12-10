@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 from io import StringIO
 from uuid import uuid4
@@ -36,7 +37,6 @@ from universal_gear.core.contracts import (
 from universal_gear.core.pipeline import Pipeline
 from universal_gear.plugins.finance.action import (
     EXCHANGE_ALERT_THRESHOLD_PCT,
-    MIN_PROBABILITY,
     FinanceActionEmitter,
 )
 from universal_gear.plugins.finance.analyzer import (
@@ -128,6 +128,8 @@ def _make_hypothesis_result(n: int = 1) -> HypothesisResult:
 
 
 TEN = [0.06, 0.06, -0.06, -0.06, 0.0, 0.0, 0.02, -0.02, 0.01, -0.01]
+ONE_IN_TEN = [0.06, -0.06, 0.0, 0.0, 0.0, 0.0, 0.01, -0.01, 0.02, -0.02]
+BIG = [0.12, -0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 
 
 def _series_from_changes(changes: list[float], start: float) -> list[float]:
@@ -151,6 +153,20 @@ def _history_result(
 
 def _grid(result: SimulationResult) -> list[Scenario]:
     return [s for s in result.scenarios if s.scenario_id != result.baseline.scenario_id]
+
+
+async def _decisions_from_changes(
+    changes: list[float], config: FinanceConfig | None = None
+) -> DecisionResult:
+    """Run a USD/BRL series built from ``changes`` through the default model and the action."""
+    rates = _series_from_changes(changes, 5.0)
+    hr = _history_result({"exchange_rate": rates}, {"exchange_rate": rates[-1]})
+    simulation = await FinanceScenarioEngine(FinanceModelConfig()).simulate(hr)
+    return await FinanceActionEmitter(config or FinanceConfig()).decide(simulation)
+
+
+def _decision_kinds(result: DecisionResult) -> Counter[tuple[DecisionType, str]]:
+    return Counter((d.decision_type, d.title.split(":")[0]) for d in result.decisions)
 
 
 # ---------------------------------------------------------------------------
@@ -184,6 +200,18 @@ class TestFinanceConfig:
         assert INDICATOR_UNITS["usd_brl"] == "BRL/USD"
         assert INDICATOR_UNITS["selic"] == "% p.a."
         assert INDICATOR_UNITS["ipca"] == "% m/m"
+
+    @pytest.mark.offline
+    def test_finance_config_min_probability_defaults(self):
+        cfg = FinanceConfig()
+        assert cfg.hedge_min_probability == 0.15
+        assert cfg.exposure_alert_min_probability == 0.05
+        assert cfg.cost_warning_min_probability == 0.05
+
+    @pytest.mark.offline
+    def test_finance_config_min_probability_out_of_range_is_rejected(self):
+        with pytest.raises(ValidationError, match="hedge_min_probability"):
+            FinanceConfig(hedge_min_probability=1.5)
 
 
 # ---------------------------------------------------------------------------
@@ -688,14 +716,14 @@ class TestFinanceActionEmitter:
         sim = self._make_simulation(
             baseline_rate=5.75,
             scenario_rates=[
-                ("down", 5.0, 0.25, RiskLevel.HIGH),
-                ("flat", 5.75, 0.75, RiskLevel.LOW),
+                ("down", 5.0, 0.04, RiskLevel.HIGH),
+                ("flat", 5.75, 0.96, RiskLevel.LOW),
             ],
         )
 
         result = await emitter.decide(sim)
         assert [d.decision_type for d in result.decisions] == [DecisionType.REPORT]
-        assert result.decisions[0].confidence == pytest.approx(0.75)
+        assert result.decisions[0].confidence == pytest.approx(0.96)
 
     @pytest.mark.offline
     async def test_unlikely_scenarios_act_together_when_their_sum_is_likely(self):
@@ -752,8 +780,49 @@ class TestFinanceActionEmitter:
         assert EXCHANGE_ALERT_THRESHOLD_PCT == 5.0
 
     @pytest.mark.offline
-    def test_min_probability_constant(self):
-        assert MIN_PROBABILITY == 0.3
+    async def test_finance_decisions_one_move_in_ten_alerts_exposure_only(self):
+        result = await _decisions_from_changes(ONE_IN_TEN)
+
+        assert _decision_kinds(result) == {(DecisionType.ALERT, "Exposure alert"): 6}
+        assert [d.confidence for d in result.decisions] == pytest.approx([0.1] * 6)
+
+    @pytest.mark.offline
+    async def test_finance_decisions_two_moves_in_ten_hedge_and_alert(self):
+        result = await _decisions_from_changes(TEN)
+
+        assert _decision_kinds(result) == {
+            (DecisionType.RECOMMENDATION, "Hedge recommendation"): 6,
+            (DecisionType.ALERT, "Exposure alert"): 6,
+        }
+        assert [d.confidence for d in result.decisions] == pytest.approx([0.2] * 12)
+
+    @pytest.mark.offline
+    async def test_finance_decisions_move_beyond_ten_percent_warns_cost(self):
+        result = await _decisions_from_changes(BIG)
+
+        assert _decision_kinds(result) == {
+            (DecisionType.ALERT, "Exposure alert"): 6,
+            (DecisionType.TRIGGER, "Cost impact warning"): 4,
+        }
+        assert [d.confidence for d in result.decisions] == pytest.approx([0.1] * 10)
+
+    @pytest.mark.offline
+    async def test_finance_hedge_min_probability_is_configurable(self):
+        result = await _decisions_from_changes(TEN, FinanceConfig(hedge_min_probability=0.25))
+
+        assert _decision_kinds(result) == {(DecisionType.ALERT, "Exposure alert"): 6}
+
+    @pytest.mark.offline
+    async def test_finance_threshold_met_by_split_shares(self):
+        sim = self._make_simulation(
+            baseline_rate=5.0,
+            scenario_rates=[(f"down-{i}", 4.6, 0.008333, RiskLevel.MEDIUM) for i in range(6)],
+        )
+
+        result = await self._make_emitter().decide(sim)
+
+        assert _decision_kinds(result) == {(DecisionType.ALERT, "Exposure alert"): 6}
+        assert [d.confidence for d in result.decisions] == [0.05] * 6
 
 
 # ---------------------------------------------------------------------------

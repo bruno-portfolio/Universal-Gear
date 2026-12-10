@@ -27,6 +27,8 @@ class AgroConfig(BaseModel):
     safra: str | None = None
     uf: str | None = None
     sample: bool = False
+    opportunity_min_probability: float = Field(default=0.15, ge=0.0, le=1.0)
+    downside_min_probability: float = Field(default=0.15, ge=0.0, le=1.0)
 
 
 MARGIN_ALERT_THRESHOLD_PCT = 5.0

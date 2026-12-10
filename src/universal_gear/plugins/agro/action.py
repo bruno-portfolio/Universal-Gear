@@ -26,7 +26,6 @@ from universal_gear.plugins.agro.config import (
 )
 
 EXPIRY_DAYS = 14
-MIN_PROBABILITY = 0.3
 RISK_RANK: dict[RiskLevel, int] = {
     RiskLevel.LOW: 0,
     RiskLevel.MEDIUM: 1,
@@ -47,7 +46,7 @@ class AgroActionEmitter(BaseDecider[AgroConfig]):
 
         upside_scenarios = self._filter_upside(simulation)
         upside_probability = sum(s.probability for s in upside_scenarios)
-        if upside_probability >= MIN_PROBABILITY:
+        if round(upside_probability, 4) >= self.config.opportunity_min_probability:
             decisions.extend(
                 self._build_opportunity_alert(s, simulation.baseline, upside_probability)
                 for s in upside_scenarios
@@ -55,7 +54,7 @@ class AgroActionEmitter(BaseDecider[AgroConfig]):
 
         downside_scenarios = self._filter_downside(simulation)
         downside_probability = sum(s.probability for s in downside_scenarios)
-        if downside_probability >= MIN_PROBABILITY:
+        if round(downside_probability, 4) >= self.config.downside_min_probability:
             decisions.extend(
                 self._build_risk_alert(s, simulation.baseline, downside_probability)
                 for s in downside_scenarios

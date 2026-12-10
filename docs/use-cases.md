@@ -35,7 +35,7 @@ What each line means:
 - **3 weekly states** -- the tool compressed daily price noise into weekly patterns. Instead of staring at 12 individual data points, you now have 3 clean, comparable periods.
 - **1 hypothesis** -- the system detected a falling price trend (or a deviation from the recent mean, depending on the data). This is a testable claim, not a guess -- it comes with validation and falsification criteria.
 - **27 scenarios** -- it projected what could happen next by combining exchange rate assumptions (BRL/USD), harvest yield estimates, and export premium levels. Each scenario has a probability, a confidence interval, and a risk level.
-- **1 decision** -- no group of scenarios moving the same way reaches the minimum probability, so the recommendation is to hold and keep monitoring. When a group does, each decision names its scenario, the projected price against the baseline and the combined probability of the move, and includes the cost of being wrong in both directions.
+- **1 decision** -- no group of scenarios moving the same way reaches the minimum probability of its decision type, so the recommendation is to hold and keep monitoring. When a group does, each decision names its scenario, the projected price against the baseline and the combined probability of the move, and includes the cost of being wrong in both directions.
 - **1 scorecard** -- one per decision, marked pending: the agro monitor has no observed outcome yet, so it does not score them. Once observed values exist (for example through the backtest monitor's `actuals`), the feedback stage reports hit rate, mean absolute error and signed bias.
 
 **For your BI dashboard**: Export the full result as structured JSON for import into Excel, Power BI, or any other tool:

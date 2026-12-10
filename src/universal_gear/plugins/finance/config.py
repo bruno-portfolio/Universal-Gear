@@ -26,6 +26,9 @@ class FinanceConfig(BaseModel):
     granularity: str = "weekly"
     base_currency: str = "BRL"
     sample: bool = False
+    hedge_min_probability: float = Field(default=0.15, ge=0.0, le=1.0)
+    exposure_alert_min_probability: float = Field(default=0.05, ge=0.0, le=1.0)
+    cost_warning_min_probability: float = Field(default=0.05, ge=0.0, le=1.0)
 
 
 EXCHANGE_ALERT_THRESHOLD_PCT = 5.0

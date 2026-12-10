@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 from io import StringIO
 from uuid import uuid4
@@ -33,7 +34,6 @@ from universal_gear.core.contracts import (
 )
 from universal_gear.plugins.agro.action import (
     MARGIN_ALERT_THRESHOLD_PCT,
-    MIN_PROBABILITY,
     AgroActionEmitter,
 )
 from universal_gear.plugins.agro.analyzer import (
@@ -170,6 +170,12 @@ class TestAgroConfig:
     def test_commodity_units_all_present(self):
         for key in COMMODITY_CANONICAL_UNIT:
             assert key in COMMODITY_UNITS
+
+    @pytest.mark.offline
+    def test_agro_config_min_probability_defaults(self):
+        cfg = AgroConfig()
+        assert cfg.opportunity_min_probability == 0.15
+        assert cfg.downside_min_probability == 0.15
 
 
 class TestAgroAnalyzer:
@@ -602,14 +608,14 @@ class TestAgroActionEmitter:
         sim = self._make_simulation(
             baseline_price=100.0,
             scenario_prices=[
-                ("down", 88.0, 0.25, RiskLevel.HIGH),
-                ("flat", 100.0, 0.75, RiskLevel.LOW),
+                ("down", 88.0, 0.04, RiskLevel.HIGH),
+                ("flat", 100.0, 0.96, RiskLevel.LOW),
             ],
         )
 
         result = await emitter.decide(sim)
         assert [d.decision_type for d in result.decisions] == [DecisionType.REPORT]
-        assert result.decisions[0].confidence == pytest.approx(0.75)
+        assert result.decisions[0].confidence == pytest.approx(0.96)
 
     @pytest.mark.offline
     async def test_agro_action_heuristic_weights_issue_report(self):
@@ -635,12 +641,36 @@ class TestAgroActionEmitter:
         assert decision.confidence == pytest.approx(0.8)
 
     @pytest.mark.offline
-    def test_margin_alert_threshold_constant(self):
-        assert MARGIN_ALERT_THRESHOLD_PCT == 5.0
+    async def test_agro_decisions_two_moves_in_ten_act_both_ways(self):
+        prices = _series_from_changes(TEN, 2000.0)
+        engine = AgroScenarioEngine(AgroModelConfig())
+        simulation = await engine.simulate(_price_history_result(prices[-1], prices))
+
+        result = await self._make_emitter().decide(simulation)
+
+        kinds = Counter((d.decision_type, d.title.split(":")[0]) for d in result.decisions)
+        assert kinds == {
+            (DecisionType.RECOMMENDATION, "Commercialisation opportunity"): 6,
+            (DecisionType.ALERT, "Downside risk"): 6,
+        }
+        assert [d.confidence for d in result.decisions] == pytest.approx([0.2] * 12)
 
     @pytest.mark.offline
-    def test_min_probability_constant(self):
-        assert MIN_PROBABILITY == 0.3
+    async def test_agro_min_probability_is_configurable(self):
+        prices = _series_from_changes(ONE_IN_TEN, 2000.0)
+        engine = AgroScenarioEngine(AgroModelConfig())
+        simulation = await engine.simulate(_price_history_result(prices[-1], prices))
+        emitter = self._make_emitter(opportunity_min_probability=0.1, downside_min_probability=0.2)
+
+        result = await emitter.decide(simulation)
+
+        kinds = Counter((d.decision_type, d.title.split(":")[0]) for d in result.decisions)
+        assert kinds == {(DecisionType.RECOMMENDATION, "Commercialisation opportunity"): 6}
+        assert [d.confidence for d in result.decisions] == pytest.approx([0.1] * 6)
+
+    @pytest.mark.offline
+    def test_margin_alert_threshold_constant(self):
+        assert MARGIN_ALERT_THRESHOLD_PCT == 5.0
 
 
 class TestAgroMonitor:

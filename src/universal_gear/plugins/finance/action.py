@@ -26,7 +26,6 @@ from universal_gear.plugins.finance.config import (
 )
 
 EXPIRY_DAYS = 14
-MIN_PROBABILITY = 0.3
 RISK_RANK: dict[RiskLevel, int] = {
     RiskLevel.LOW: 0,
     RiskLevel.MEDIUM: 1,
@@ -47,7 +46,7 @@ class FinanceActionEmitter(BaseDecider[FinanceConfig]):
 
         upside = self._filter_usd_strengthens(simulation)
         upside_probability = sum(s.probability for s in upside)
-        if upside_probability >= MIN_PROBABILITY:
+        if round(upside_probability, 4) >= self.config.hedge_min_probability:
             decisions.extend(
                 self._build_hedge_recommendation(s, simulation.baseline, upside_probability)
                 for s in upside
@@ -55,7 +54,7 @@ class FinanceActionEmitter(BaseDecider[FinanceConfig]):
 
         downside = self._filter_usd_weakens(simulation)
         downside_probability = sum(s.probability for s in downside)
-        if downside_probability >= MIN_PROBABILITY:
+        if round(downside_probability, 4) >= self.config.exposure_alert_min_probability:
             decisions.extend(
                 self._build_exposure_alert(s, simulation.baseline, downside_probability)
                 for s in downside
@@ -197,7 +196,7 @@ class FinanceActionEmitter(BaseDecider[FinanceConfig]):
         warnings: list[DecisionObject] = []
         for group in (rising, falling):
             move_probability = sum(s.probability for s, _ in group)
-            if move_probability < MIN_PROBABILITY:
+            if round(move_probability, 4) < self.config.cost_warning_min_probability:
                 continue
             warnings.extend(
                 self._build_cost_warning(scenario, impact_pct, move_probability)

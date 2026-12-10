@@ -510,7 +510,7 @@ Produz objetos de decisão acionáveis a partir da análise de cenários.
 | `source_scenarios` | `list[UUID]` | obrigatório |
 | `created_at` | `datetime` | auto `utcnow` |
 
-As ações nativas agem quando os cenários que se movem na mesma direção somam a probabilidade mínima, e `confidence` é a probabilidade desse movimento; no `conditional_alert`, cuja condição é o spread do próprio cenário, é a probabilidade de um movimento pelo menos desse tamanho. Uma decisão sem ação informa a probabilidade de nenhum movimento acionável acontecer. O `agro` e o `finance` emitem um único relatório em vez de agir quando as probabilidades dos cenários são pesos heurísticos de grade.
+As ações nativas agem quando os cenários que se movem na mesma direção somam a probabilidade mínima do seu tipo de decisão (`hedge_min_probability`, `exposure_alert_min_probability` e `cost_warning_min_probability` em `FinanceConfig`; `opportunity_min_probability` e `downside_min_probability` em `AgroConfig`), e `confidence` é a probabilidade desse movimento; no `conditional_alert`, cuja condição é o spread do próprio cenário, é a probabilidade de um movimento pelo menos desse tamanho. Uma decisão sem ação informa a probabilidade de nenhum movimento acionável acontecer. O `agro` e o `finance` emitem um único relatório em vez de agir quando as probabilidades dos cenários são pesos heurísticos de grade.
 
 **DecisionResult** -- Saída completa do estágio de Decisão.
 
