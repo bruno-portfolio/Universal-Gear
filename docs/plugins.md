@@ -25,7 +25,7 @@ All base classes live in `universal_gear.core.interfaces`. Each one is generic o
 | `BaseCollector[ConfigT]` | `async def collect(self) -> CollectionResult` |
 | `BaseProcessor[ConfigT]` | `async def process(self, collection: CollectionResult) -> CompressionResult` |
 | `BaseAnalyzer[ConfigT]` | `async def analyze(self, compression: CompressionResult) -> HypothesisResult` |
-| `BaseSimulator[ConfigT]` | `async def simulate(self, hypothesis: HypothesisResult) -> SimulationResult` |
+| `BaseSimulator[ConfigT]` | `async def simulate(self, hypotheses: HypothesisResult) -> SimulationResult` |
 | `BaseDecider[ConfigT]` | `async def decide(self, simulation: SimulationResult) -> DecisionResult` |
 | `BaseMonitor[ConfigT]` | `async def evaluate(self, decision: DecisionResult) -> FeedbackResult` |
 
@@ -192,7 +192,9 @@ These plugins ship with Universal Gear and are intended for testing, demos, and 
 | Collector | `synthetic` | `SyntheticCollector` |
 | Processor | `aggregator` | `AggregatorProcessor` |
 | Analyzer | `seasonal` | `SeasonalAnomalyDetector` |
+| Analyzer | `zscore` | `ZScoreDetector` |
 | Simulator | `conditional` | `ConditionalScenarioEngine` |
+| Simulator | `montecarlo` | `MonteCarloSimulator` |
 | Action | `conditional_alert` | `ConditionalAlertEmitter` |
 | Monitor | `backtest` | `BacktestMonitor` |
 

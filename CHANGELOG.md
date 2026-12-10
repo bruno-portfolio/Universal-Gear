@@ -37,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `ugear run --help` lists `finance` and no longer offers a YAML path, which `run` never accepted
 - Docs: the `backtest` monitor's `predicted` is the condition threshold, so `error_pct` measures the projection only with `conditional_alert`; with fixed margins the hit is the metric to read
 - README and quickstart sample outputs match `ugear run agro --sample` and `ugear run toy`
+- Docs: `BaseSimulator.simulate` takes `hypotheses`, the built-in plugin table lists `zscore` and `montecarlo`, and DA-03 describes what the pipeline checks between stages instead of promising a type check
 
 ### Added
 

@@ -84,7 +84,7 @@ pipeline = Pipeline(
 await pipeline.run()
 ```
 
-Contract validation ensures that, for example, a `BaseProcessor.process()` call always receives a `CollectionResult` and always returns a `CompressionResult`. A mismatch raises a clear error before data reaches the next stage.
+Each stage result is a Pydantic model that validates its own fields when the stage builds it: a confidence outside [0, 1], a hypothesis without validation or falsification criteria, or a simulation with fewer than two scenarios is rejected. Between stages, `Pipeline._validate_transition` raises `StageTransitionError` only when `quality_report.reliability_score` is below 0.1 or when compression, hypothesis or decision produce no states, hypotheses or decisions; it does not check the type of a stage's output, so an output of another type goes through and fails only when the pipeline or the next stage reads an attribute it lacks, with an `AttributeError`.
 
 ---
 

@@ -86,7 +86,7 @@ pipeline = Pipeline(
 await pipeline.run()
 ```
 
-A validação de contratos garante que, por exemplo, uma chamada a `BaseProcessor.process()` sempre receba um `CollectionResult` e sempre retorne um `CompressionResult`. Uma incompatibilidade gera um erro claro antes que os dados alcancem o próximo estágio.
+Cada resultado de estágio é um modelo Pydantic que valida os próprios campos quando o estágio o constrói: uma confiança fora de [0, 1], uma hipótese sem critério de validação ou de falsificação ou uma simulação com menos de dois cenários é rejeitada. Entre estágios, `Pipeline._validate_transition` só levanta `StageTransitionError` quando `quality_report.reliability_score` fica abaixo de 0.1 ou quando compressão, hipótese ou decisão não produzem nenhum estado, hipótese ou decisão; ele não confere o tipo da saída de um estágio, então uma saída de outro tipo passa e só falha quando o pipeline ou o estágio seguinte lê um atributo que ela não tem, com um `AttributeError`.
 
 ---
 
