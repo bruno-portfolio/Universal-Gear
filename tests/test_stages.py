@@ -270,7 +270,7 @@ class TestSeasonalAnomalyDetector:
         assert "walk-forward p-value 1.00 over 0 earlier scored periods" in hypothesis.rationale
 
     @pytest.mark.offline
-    async def test_value_normal_for_its_phase_is_not_flagged(self):
+    async def test_value_normal_for_its_phase_is_a_normal_range_hypothesis(self):
         cycle = [100.0, 101.0, 99.0, 100.0, 102.0, 98.0, 100.0]
         prices = [p for peak in [298.0, 301.0, 302.0, 300.0] for p in [*cycle, peak]]
         states = _make_market_states(len(prices), price_values=prices)
@@ -279,7 +279,61 @@ class TestSeasonalAnomalyDetector:
         analyzer = SeasonalAnomalyDetector(SeasonalAnalyzerConfig(cycle_periods=8))
         result = await analyzer.analyze(compression)
 
-        assert result.hypotheses == []
+        (hypothesis,) = result.hypotheses
+        assert "within its seasonal range (0.2 std devs" in hypothesis.statement
+        assert hypothesis.confidence == 0.5
+        assert "stays in range is not measured" in hypothesis.rationale
+
+    @pytest.mark.offline
+    async def test_seasonal_calm_series_emits_normal_range_hypothesis(self):
+        prices = [9.0, 19.0, 11.0, 21.0, 10.0, 20.0, 10.0, 21.5, 12.0, 20.0, 11.0]
+        states = _make_market_states(len(prices), price_values=prices)
+
+        result = await SeasonalAnomalyDetector(SeasonalAnalyzerConfig(cycle_periods=2)).analyze(
+            _compression_from_states(states)
+        )
+
+        (hypothesis,) = result.hypotheses
+        assert "within its seasonal range (0.5 std devs" in hypothesis.statement
+        assert hypothesis.confidence == 0.75
+        assert "in 3 of 4 cases (75%)" in hypothesis.rationale
+        (validation,) = hypothesis.validation_criteria
+        assert (validation.operator, validation.threshold) == ("between", (-2.0, 2.0))
+        assert [(c.operator, c.threshold) for c in hypothesis.falsification_criteria] == [
+            ("gt", 2.0),
+            ("lt", -2.0),
+        ]
+
+    @pytest.mark.offline
+    async def test_seasonal_constant_phase_repeated_is_normal_range_without_measure(self):
+        prices = [100.0, 50.0, 100.0, 60.0, 100.0, 70.0, 100.0]
+        states = _make_market_states(len(prices), price_values=prices)
+
+        result = await SeasonalAnomalyDetector(SeasonalAnalyzerConfig(cycle_periods=2)).analyze(
+            _compression_from_states(states)
+        )
+
+        (hypothesis,) = result.hypotheses
+        assert "within its seasonal range" in hypothesis.statement
+        assert hypothesis.confidence == 0.5
+        assert "no spread to measure" in hypothesis.rationale
+
+    @pytest.mark.offline
+    @pytest.mark.parametrize(("current", "direction"), [(110.0, "above"), (90.0, "below")])
+    async def test_seasonal_constant_phase_broken_deviates_in_its_direction(
+        self, current, direction
+    ):
+        prices = [100.0, 50.0, 100.0, 60.0, 100.0, 70.0, current]
+        states = _make_market_states(len(prices), price_values=prices)
+
+        result = await SeasonalAnomalyDetector(SeasonalAnalyzerConfig(cycle_periods=2)).analyze(
+            _compression_from_states(states)
+        )
+
+        (hypothesis,) = result.hypotheses
+        assert f"is {direction} its constant seasonal value" in hypothesis.statement
+        assert hypothesis.confidence == 0.5
+        assert "the deviation cannot be scaled" in hypothesis.rationale
 
     @pytest.mark.offline
     async def test_needs_minimum_cycles_for_baseline(self):
@@ -329,6 +383,76 @@ class TestZScoreDetector:
         assert "z-score 4.62" in hypothesis.statement
         assert hypothesis.confidence == pytest.approx(1 - 3 / 10)
         assert "walk-forward p-value=0.30" in hypothesis.rationale
+
+    @pytest.mark.offline
+    async def test_zscore_calm_series_emits_normal_range_hypothesis(self):
+        prices = [10.0, 11.0, 10.0, 14.0, 10.0, 11.0, 10.5]
+        states = _make_market_states(len(prices), price_values=prices)
+
+        result = await ZScoreDetector(ZScoreAnalyzerConfig()).analyze(
+            _compression_from_states(states)
+        )
+
+        (hypothesis,) = result.hypotheses
+        assert "within normal range (z-score -0.32)" in hypothesis.statement
+        assert hypothesis.confidence == 0.75
+        assert "in 3 of 4 cases (75%)" in hypothesis.rationale
+        (validation,) = hypothesis.validation_criteria
+        assert (validation.operator, validation.threshold) == ("between", (-2.0, 2.0))
+        assert [(c.operator, c.threshold) for c in hypothesis.falsification_criteria] == [
+            ("gt", 2.0),
+            ("lt", -2.0),
+        ]
+
+    @pytest.mark.offline
+    async def test_zscore_calm_short_series_is_normal_range_without_measure(self):
+        prices = [100.0, 101.0, 100.5]
+        states = _make_market_states(len(prices), price_values=prices)
+
+        result = await ZScoreDetector(ZScoreAnalyzerConfig()).analyze(
+            _compression_from_states(states)
+        )
+
+        (hypothesis,) = result.hypotheses
+        assert "within normal range" in hypothesis.statement
+        assert hypothesis.confidence == 0.5
+        assert "stays in range is not measured" in hypothesis.rationale
+
+    @pytest.mark.offline
+    async def test_zscore_constant_window_repeated_is_normal_range_without_measure(self):
+        prices = [100.0, 100.0, 100.0, 100.0]
+        states = _make_market_states(len(prices), price_values=prices)
+
+        result = await ZScoreDetector(ZScoreAnalyzerConfig()).analyze(
+            _compression_from_states(states)
+        )
+
+        (hypothesis,) = result.hypotheses
+        assert "within normal range (unchanged at 100.00)" in hypothesis.statement
+        assert hypothesis.confidence == 0.5
+        assert "no spread to measure" in hypothesis.rationale
+
+    @pytest.mark.offline
+    @pytest.mark.parametrize(
+        ("current", "direction", "operator", "threshold"),
+        [(105.0, "above", "gt", 2.0), (95.0, "below", "lt", -2.0)],
+    )
+    async def test_zscore_constant_window_broken_is_outlier_in_its_direction(
+        self, current, direction, operator, threshold
+    ):
+        prices = [100.0, 100.0, 100.0, current]
+        states = _make_market_states(len(prices), price_values=prices)
+
+        result = await ZScoreDetector(ZScoreAnalyzerConfig()).analyze(
+            _compression_from_states(states)
+        )
+
+        (hypothesis,) = result.hypotheses
+        assert f"Statistical outlier: 'price' {direction} a constant" in hypothesis.statement
+        assert hypothesis.confidence == 0.5
+        assert "cannot be scaled" in hypothesis.rationale
+        (validation,) = hypothesis.validation_criteria
+        assert (validation.operator, validation.threshold) == (operator, threshold)
 
     @pytest.mark.offline
     def test_walk_forward_p_value_steady_ramp(self):

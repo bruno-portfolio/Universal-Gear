@@ -179,7 +179,7 @@ result = asyncio.run(pipeline.run())
 print(result.success, result.error)
 ```
 
-Com a seed 42, a última semana não se destaca contra a mesma fase dos ciclos anteriores, então o `seasonal` não emite hipótese e a execução para na verificação de transição da hipótese, imprimindo `False Pipeline failed at 'hypothesis': No hypotheses generated`. Em dados onde ele encontra um desvio, a execução passa pelos seis estágios e `result.success` é `True`.
+Com a seed 42, a última semana não se destaca contra a mesma fase dos ciclos anteriores, então o `seasonal` emite uma hipótese de faixa normal, cuja confiança é a fração das semanas anteriores que ficaram dentro do limite em relação à própria mesma fase, e a execução passa pelos seis estágios, imprimindo `True None`. A execução só para na verificação de transição da hipótese, imprimindo `False Pipeline failed at 'hypothesis': No hypotheses generated`, quando o `seasonal` não consegue medir o último valor: o sinal está ausente ou tem menos de três ciclos anteriores.
 
 ---
 

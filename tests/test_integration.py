@@ -43,10 +43,10 @@ from universal_gear.stages.processors.aggregator import (
 )
 
 
-def _build_toy_pipeline() -> Pipeline:
-    """Build a full toy pipeline using default SyntheticCollectorConfig."""
+def _build_toy_pipeline(collector_config: SyntheticCollectorConfig | None = None) -> Pipeline:
+    """Build a full toy pipeline, with the default SyntheticCollectorConfig unless one is given."""
     return Pipeline(
-        collector=SyntheticCollector(SyntheticCollectorConfig()),
+        collector=SyntheticCollector(collector_config or SyntheticCollectorConfig()),
         processor=AggregatorProcessor(AggregatorConfig()),
         analyzer=ZScoreDetector(ZScoreAnalyzerConfig()),
         model=ConditionalScenarioEngine(ConditionalModelConfig()),
@@ -135,6 +135,17 @@ async def test_toy_pipeline_produces_hypotheses():
     assert result.success is True, f"Pipeline failed: {result.error}"
     assert result.hypothesis is not None
     assert len(result.hypothesis.hypotheses) >= 1
+
+
+@pytest.mark.offline
+@pytest.mark.asyncio
+async def test_toy_pipeline_succeeds_without_anomaly():
+    result = await _build_toy_pipeline(SyntheticCollectorConfig(anomaly_start=None)).run()
+
+    assert result.success is True, f"Pipeline failed: {result.error}"
+    assert result.hypothesis is not None
+    (hypothesis,) = result.hypothesis.hypotheses
+    assert "'price' within normal range" in hypothesis.statement
 
 
 @pytest.mark.offline

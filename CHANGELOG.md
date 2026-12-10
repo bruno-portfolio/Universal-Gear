@@ -48,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `agro` downside alert no longer requires a medium-risk scenario, which no scenario of the default grid reaches
 - The `agro` commercialisation opportunity recommends holding volume to forward sell or fix at the projected level instead of fixing the price now, and its costs of error describe that position (volume left unpriced if the rise does not come, the rise given up if sold or fixed at the baseline)
 - The `finance` baseline labels a SELIC or exchange rate that was not collected as configured instead of current, and the normal-range rationale counts weeks instead of states
+- `zscore` and `seasonal` emit a normal-range hypothesis when the latest value is not unusual, with the share of earlier periods that stayed within the threshold as confidence, so a calm series no longer stops the pipeline with "No hypotheses generated"; a history with no spread gives a 0.5-confidence hypothesis instead of none
 
 ### Added
 

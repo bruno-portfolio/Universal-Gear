@@ -282,6 +282,7 @@ Como os analisadores nativos definem `confidence`:
 | Tendência | `agro`, `finance` | `1 - 2 * 0.5 ** (n - 1)` para uma sequência de `n` valores: um menos a chance de um passeio aleatório simétrico subir ou cair em todos os passos ao longo deles. Eles testam sequências de 3, então dá `0.5`. |
 | Pico de volatilidade | `finance` | Um menos o p-valor conformal do último retorno entre os retornos anteriores. |
 | Faixa normal | `agro`, `finance` | Cobertura walk-forward do próprio critério de validação: a fração dos períodos, do terceiro em diante, cujo valor ficou dentro do limite (`1.5` desvios-padrão no `agro`, `2.0` no `finance`) da média dos valores anteriores. `0.5` quando não há período para medir (menos de 3 estados, ou sem dispersão). |
+| Faixa normal | `zscore`, `seasonal` | A fração dos períodos anteriores cujo desvio, medido como o analisador mede o atual (contra a janela móvel no `zscore`, contra a mesma fase dos ciclos anteriores no `seasonal`), ficou dentro do limite (`2.0` desvios-padrão por padrão). `0.5` quando nenhum período anterior pode ser medido. Quando a janela (`zscore`) ou os valores da mesma fase (`seasonal`) não têm dispersão, a confiança é `0.5`: faixa normal se o valor atual os repete, outlier ou desvio sazonal na direção em que ele se moveu, caso contrário. |
 
 **HypothesisResult** -- Saída completa do estágio de Hipótese.
 

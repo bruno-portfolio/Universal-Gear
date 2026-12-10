@@ -280,6 +280,7 @@ How the built-in analyzers set `confidence`:
 | Trend | `agro`, `finance` | `1 - 2 * 0.5 ** (n - 1)` for a run of `n` values: one minus the chance that a symmetric random walk rises or falls at every step across them. They test runs of 3, so it is `0.5`. |
 | Volatility spike | `finance` | One minus the conformal p-value of the latest return among the earlier returns. |
 | Normal range | `agro`, `finance` | Walk-forward coverage of its own validation criterion: the share of periods, from the third on, whose value stayed within the threshold (`1.5` std devs in `agro`, `2.0` in `finance`) of the mean of the values before it. `0.5` when there is no period to measure (fewer than 3 states, or no spread). |
+| Normal range | `zscore`, `seasonal` | The share of earlier periods whose deviation, scored as the analyzer scores the current one (against the rolling window in `zscore`, against the same phase of earlier cycles in `seasonal`), stayed within the threshold (`2.0` std devs by default). `0.5` when no earlier period can be scored. When the window (`zscore`) or the same-phase values (`seasonal`) have no spread, the confidence is `0.5`: normal range if the current value repeats them, an outlier or seasonal deviation in the direction it moved otherwise. |
 
 **HypothesisResult** -- Full output of the Hypothesis stage.
 

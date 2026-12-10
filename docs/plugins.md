@@ -177,7 +177,7 @@ result = asyncio.run(pipeline.run())
 print(result.success, result.error)
 ```
 
-With seed 42 the latest week does not stand out against the same phase of past cycles, so `seasonal` emits no hypothesis and the run stops at the hypothesis transition gate, printing `False Pipeline failed at 'hypothesis': No hypotheses generated`. On data where it finds a deviation, the run goes through all six stages and `result.success` is `True`.
+With seed 42 the latest week does not stand out against the same phase of past cycles, so `seasonal` emits a normal-range hypothesis, whose confidence is the share of earlier weeks that stayed within the threshold of their own same phase, and the run goes through all six stages, printing `True None`. The run stops at the hypothesis transition gate, printing `False Pipeline failed at 'hypothesis': No hypotheses generated`, only when `seasonal` cannot score the latest value at all: the signal is missing or has fewer than three past cycles.
 
 ---
 
