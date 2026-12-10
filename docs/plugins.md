@@ -224,6 +224,22 @@ The Finance plugin connects to the Brazilian Central Bank (BCB) for macroeconomi
 | Action | `finance` | `FinanceActionEmitter` |
 | Monitor | `finance` | `FinanceMonitor` |
 
+### Scenario probabilities and decision thresholds (agro, finance)
+
+**What the probability is.** In `agro` and `finance`, a scenario's probability is the frequency, in the window the analyzer saw, of two-week changes at least as large as the scenario's move, after subtracting the window's mean change. It measures the size of moves, not their direction: a rising series does not make "up" more likely. A hedge recommendation and an exposure alert address opposite exposures (who pays in USD, who receives in USD), so in a volatile window both can appear together; the same holds for the `agro` commercialisation opportunity and downside risk.
+
+**Steps of 1/(n + 1).** With `n` changes in the window (about 24 with the default 26 weeks), the scenarios beyond the margin on one side add up to `(k + 1/3) / (n + 1)` when `k` changes went that far: about 1%, 5%, 9%, 13%, 17% for `k` from 0 to 4. The extra third is a pseudo-observation: a finite window cannot rule a move out, so a side never seen in the window gets about `1 / (3(n + 1))` instead of 0, and the hold decision never reads 100%. Consecutive two-week changes share a week, so one sharp weekly jump can count twice. With fewer than 10 weekly states the plugin does not act and reports why.
+
+**Choosing a threshold.** Act when `P >= C / L`: `C` is what acting costs when the move does not come, `L` what the move costs when you did not act, both in percent of the exposure. A worked example, where every figure is an **assumption, not data**: an importer hedging USD for 14 days with a forward pays roughly the interest differential for the period plus the bank's spread; assume 0.35% + 0.25% = 0.6%. Assume that an unhedged move beyond the 5% margin costs 6.5%. Then `C / L` is about 0.09: hedge from 9%. With an at-the-money option at an assumed premium of 1.0%, `C / L` is about 0.15. The default of 0.15 for the decisions that recommend a transaction sits at the upper end of this example; the 0.05 of the review-type alerts (exposure alert, cost warning) reflects an action that costs hours, not a premium. Put in your own `C` and `L` and set `hedge_min_probability`, `exposure_alert_min_probability` and `cost_warning_min_probability` in `FinanceConfig`, or `opportunity_min_probability` and `downside_min_probability` in `AgroConfig`. `ugear run` uses the defaults; to change them, build the pipeline in Python and pass the config to its stages:
+
+```python
+from universal_gear.plugins.finance.config import FinanceConfig
+
+config = FinanceConfig(hedge_min_probability=0.09)
+```
+
+**Reading the scorecard.** A decision taken at 15% is expected to see its move in roughly one case out of seven. Judge the decisions by calibration (did the moves follow about as often as the stated probability), not by how often each one "hit".
+
 ---
 
 ## 7. Scaffolding a New Plugin
