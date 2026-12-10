@@ -607,7 +607,7 @@ class TestAgroMonitor:
         buf = StringIO()
         render_track_record(feedback, Console(file=buf, width=120))
         assert "Source Issues" in buf.getvalue()
-        assert "1 degradations" in buf.getvalue()
+        assert "1 degradation" in buf.getvalue()
 
 
 # ---------------------------------------------------------------------------

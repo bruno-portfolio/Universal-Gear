@@ -39,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - README and quickstart sample outputs match `ugear run agro --sample` and `ugear run toy`
 - Docs: `BaseSimulator.simulate` takes `hypotheses`, the built-in plugin table lists `zscore` and `montecarlo`, and DA-03 describes what the pipeline checks between stages instead of promising a type check
 - Docs: the tutorial's collector test runs offline with `httpx.MockTransport`, the xlsx DASHBOARD sheet is described as the export writes it, and the README sample output names `ugear run agro --sample`
+- The track record writes "1 degradation" in the singular
 
 ### Added
 

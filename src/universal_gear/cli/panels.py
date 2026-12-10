@@ -412,9 +412,10 @@ def render_track_record(
     table.add_row("Scorecards", str(len(feedback.scorecards)))
 
     if source_degradations > 0:
+        noun = "degradation" if source_degradations == 1 else "degradations"
         table.add_row(
             "Source Issues",
-            Text(f"{source_degradations} degradations", style="yellow"),
+            Text(f"{source_degradations} {noun}", style="yellow"),
         )
 
     if feedback.accuracy_trend:

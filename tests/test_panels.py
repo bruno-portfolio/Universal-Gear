@@ -496,6 +496,36 @@ class TestTrackRecord:
 
         assert "degradation" in output.lower()
 
+    def test_source_degradations_agree_in_number(self):
+        def _render(source_ids: list[str]) -> str:
+            con, buf = _make_console()
+            scorecard = Scorecard(
+                decision_id=uuid4(),
+                predictions_vs_reality=[],
+                decision_outcome="pending",
+                source_degradations=[
+                    SourceDegradation(
+                        source_id=source_id,
+                        previous_reliability=0.9,
+                        current_reliability=0.7,
+                        reason="API timeout",
+                    )
+                    for source_id in source_ids
+                ],
+            )
+            feedback = FeedbackResult(
+                scorecards=[scorecard], sources_updated=len(source_ids), thresholds_adjusted=0
+            )
+            render_track_record(feedback, con)
+            return buf.getvalue()
+
+        single = _render(["cepea"])
+        plural = _render(["cepea", "bcb-ptax"])
+
+        assert "1 degradation" in single
+        assert "degradations" not in single
+        assert "2 degradations" in plural
+
     def test_empty_scorecards_produces_no_output(self):
         con, buf = _make_console()
         feedback = FeedbackResult(
