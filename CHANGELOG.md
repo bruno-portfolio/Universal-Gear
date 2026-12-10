@@ -97,10 +97,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 6-stage async pipeline: Observation, Compression, Hypothesis, Simulation, Decision, Feedback
 - Pydantic v2 typed contracts at every stage boundary
 - Plugin registry with decorator registration (`@register_collector`, `@register_processor`, etc.)
-- Setuptools `entry_points` support for external plugins
+- ~~Setuptools `entry_points` support for external plugins~~ (never implemented: only an empty entry-point table shipped, removed in [Unreleased])
 - Built-in `toy` pipeline with synthetic data (fully offline, deterministic)
 - Built-in `agro` pipeline for Brazilian agricultural market intelligence via agrobr
-- CLI commands: `ugear run toy`, `ugear run agro`, `ugear plugins list`
+- CLI commands: `ugear run toy`, `ugear run agro`, `ugear plugins` (listed here as `ugear plugins list`, which filters by a stage named "list")
 - structlog observability across the full pipeline
 - Rich terminal output with progress display
 - Transition validation between pipeline stages
