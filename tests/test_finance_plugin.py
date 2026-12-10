@@ -251,6 +251,15 @@ class TestFinanceAnalyzer:
         vol = [h for h in result.hypotheses if "volatility" in h.statement.lower()]
         assert len(vol) == 1
 
+    @pytest.mark.offline
+    async def test_volatility_spike_confidence_cannot_exceed_what_the_window_supports(self):
+        analyzer = self._make_analyzer()
+        result = await analyzer.analyze(_make_compression([5.50, 5.51, 5.50, 5.52, 5.51, 6.20]))
+
+        (spike,) = [h for h in result.hypotheses if "volatility" in h.statement.lower()]
+        assert spike.confidence == pytest.approx(1 - 1 / 5)
+        assert "conformal p-value 0.20" in spike.rationale
+
 
 # ---------------------------------------------------------------------------
 # Model (Scenario Engine)

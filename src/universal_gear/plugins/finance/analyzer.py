@@ -251,6 +251,7 @@ class FinanceAnalyzer(BaseAnalyzer[FinanceConfig]):
         if vol_ratio < VOLATILITY_SPIKE_THRESHOLD:
             return []
 
+        p_value = conformal_p_value(returns[:-1].tolist(), float(returns[-1]))
         now = datetime.now(UTC)
         source_ids = [s.state_id for s in states]
 
@@ -259,11 +260,12 @@ class FinanceAnalyzer(BaseAnalyzer[FinanceConfig]):
                 statement=(f"USD/BRL volatility spike detected ({vol_ratio:.1f}x historical)"),
                 rationale=(
                     f"Latest period return {current_return:.4f} vs "
-                    f"historical vol {historical_vol:.4f}. "
+                    f"historical vol {historical_vol:.4f}, "
+                    f"conformal p-value {p_value:.2f}. "
                     f"Elevated volatility may persist."
                 ),
                 status=HypothesisStatus.PENDING,
-                confidence=min(vol_ratio / 3.0, 1.0),
+                confidence=round(1.0 - p_value, 4),
                 valid_until=now + timedelta(days=14),
                 validation_criteria=[
                     ValidationCriterion(
