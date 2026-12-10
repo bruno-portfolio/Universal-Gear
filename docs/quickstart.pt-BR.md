@@ -87,7 +87,7 @@ ugear run agro
 Inspecione quais plugins estão registrados no seu ambiente:
 
 ```
-ugear plugins list
+ugear plugins
 ```
 
 ---

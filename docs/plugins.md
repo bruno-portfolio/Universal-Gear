@@ -213,8 +213,8 @@ These plugins ship with Universal Gear and are intended for testing, demos, and 
 |---|---|---|
 | Collector | `synthetic` | `SyntheticCollector` |
 | Processor | `aggregator` | `AggregatorProcessor` |
-| Analyzer | `seasonal_anomaly` | `SeasonalAnomalyDetector` |
-| Simulator | `conditional_scenario` | `ConditionalScenarioEngine` |
+| Analyzer | `seasonal` | `SeasonalAnomalyDetector` |
+| Simulator | `conditional` | `ConditionalScenarioEngine` |
 | Action | `conditional_alert` | `ConditionalAlertEmitter` |
 | Monitor | `backtest` | `BacktestMonitor` |
 
@@ -227,9 +227,9 @@ The Agro plugin package provides a complete pipeline tailored for agricultural d
 | Collector | `agrobr` | `AgrobrCollector` |
 | Processor | `agro` | `AgroProcessor` |
 | Analyzer | `agro` | `AgroAnalyzer` |
-| Simulator | `agro_scenario` | `AgroScenarioEngine` |
-| Action | `agro_action` | `AgroActionEmitter` |
-| Monitor | `agro_monitor` | `AgroMonitor` |
+| Simulator | `agro` | `AgroScenarioEngine` |
+| Action | `agro` | `AgroActionEmitter` |
+| Monitor | `agro` | `AgroMonitor` |
 
 ### Finance Plugin
 
@@ -240,9 +240,9 @@ The Finance plugin connects to the Brazilian Central Bank (BCB) for macroeconomi
 | Collector | `bcb` | `BCBCollector` |
 | Processor | `finance` | `FinanceProcessor` |
 | Analyzer | `finance` | `FinanceAnalyzer` |
-| Simulator | `finance_scenario` | `FinanceScenarioEngine` |
-| Action | `finance_action` | `FinanceActionEmitter` |
-| Monitor | `finance_monitor` | `FinanceMonitor` |
+| Simulator | `finance` | `FinanceScenarioEngine` |
+| Action | `finance` | `FinanceActionEmitter` |
+| Monitor | `finance` | `FinanceMonitor` |
 
 ---
 
