@@ -17,7 +17,15 @@ from universal_gear.core.contracts import (
 )
 from universal_gear.core.interfaces import BaseSimulator
 from universal_gear.core.registry import register_model
-from universal_gear.plugins.agro.config import AgroConfig
+from universal_gear.core.stats import centered_changes, move_shares
+from universal_gear.plugins.agro.config import (
+    HEURISTIC_WEIGHTS,
+    HISTORICAL_FREQUENCY,
+    MARGIN_ALERT_THRESHOLD_PCT,
+    MIN_CHANGES,
+    MOVE_HORIZON_PERIODS,
+    AgroConfig,
+)
 
 if TYPE_CHECKING:
     from uuid import UUID
@@ -51,8 +59,11 @@ class AgroScenarioEngine(BaseSimulator[AgroModelConfig]):
     async def simulate(self, hypotheses: HypothesisResult) -> SimulationResult:
         self._apply_context(hypotheses.context)
         source_ids = [h.hypothesis_id for h in hypotheses.hypotheses]
-        scenarios = self._build_scenarios(source_ids)
-        baseline = self._build_baseline(source_ids)
+        changes = centered_changes(hypotheses.history.get("price", []), MOVE_HORIZON_PERIODS)
+        if len(changes) < MIN_CHANGES:
+            changes = []
+        scenarios = self._build_scenarios(source_ids, changes)
+        baseline = self._build_baseline(source_ids, changes)
 
         return SimulationResult(
             scenarios=[baseline, *scenarios],
@@ -66,19 +77,13 @@ class AgroScenarioEngine(BaseSimulator[AgroModelConfig]):
                 update={"base_price_brl": context["price"]},
             )
 
-    def _build_scenarios(self, source_ids: list[UUID]) -> list[Scenario]:
-        combos = list(
-            itertools.product(
-                self.config.exchange_rates,
-                self.config.harvest_multipliers,
-                self.config.export_premium_pct,
-            )
-        )
+    def _build_scenarios(self, source_ids: list[UUID], changes: list[float]) -> list[Scenario]:
+        combos = self._combos()
+        probabilities, _, probability_method = self._probabilities(combos, changes)
 
         scenarios: list[Scenario] = []
-        total_weight = self._total_weight()
         sensitivity = self._sensitivity()
-        for exchange, harvest, premium in combos:
+        for (exchange, harvest, premium), probability in zip(combos, probabilities, strict=True):
             price = self._project_price(exchange, harvest, premium)
             vol = self.config.volatility
 
@@ -120,8 +125,8 @@ class AgroScenarioEngine(BaseSimulator[AgroModelConfig]):
                         round(price * (1 - vol), 2),
                         round(price * (1 + vol), 2),
                     ),
-                    probability=round(self._weight(exchange, harvest) / total_weight, 4),
-                    probability_method="inverse_distance_to_baseline",
+                    probability=probability,
+                    probability_method=probability_method,
                     risk_level=self._assess_risk(price),
                     sensitivity=sensitivity,
                     source_hypotheses=source_ids,
@@ -130,12 +135,13 @@ class AgroScenarioEngine(BaseSimulator[AgroModelConfig]):
 
         return scenarios
 
-    def _build_baseline(self, source_ids: list[UUID]) -> Scenario:
+    def _build_baseline(self, source_ids: list[UUID], changes: list[float]) -> Scenario:
         mid_exchange = float(np.median(self.config.exchange_rates))
         mid_harvest = 1.0
         mid_premium = float(np.median(self.config.export_premium_pct))
-        price = self._project_price(mid_exchange, mid_harvest, mid_premium)
+        price = self._baseline_price()
         vol = self.config.volatility
+        _, probability, probability_method = self._probabilities(self._combos(), changes)
 
         return Scenario(
             name="baseline (status quo)",
@@ -170,11 +176,55 @@ class AgroScenarioEngine(BaseSimulator[AgroModelConfig]):
                 round(price * (1 - vol), 2),
                 round(price * (1 + vol), 2),
             ),
-            probability=round(self._nearest_weight() / self._total_weight(), 4),
-            probability_method="inverse_distance_to_baseline",
+            probability=probability,
+            probability_method=probability_method,
             risk_level=RiskLevel.MEDIUM,
             sensitivity=self._sensitivity(),
             source_hypotheses=source_ids,
+        )
+
+    def _combos(self) -> list[tuple[float, float, float]]:
+        return list(
+            itertools.product(
+                self.config.exchange_rates,
+                self.config.harvest_multipliers,
+                self.config.export_premium_pct,
+            )
+        )
+
+    def _baseline_price(self) -> float:
+        return self._project_price(
+            float(np.median(self.config.exchange_rates)),
+            HARVEST_NEUTRAL,
+            float(np.median(self.config.export_premium_pct)),
+        )
+
+    def _probabilities(
+        self, combos: list[tuple[float, float, float]], changes: list[float]
+    ) -> tuple[list[float], float, str]:
+        """Probability of each combination in order, the baseline's, and the method behind them.
+
+        With ``changes``, each past centered change of the price goes to the combination whose
+        projected move against the baseline is nearest on the same side of the alert margin, so the
+        combinations beyond the margin add up to the share of past changes that went that far. The
+        baseline is the observed price with the median premium (x 1.03 with the default premiums),
+        so it stands for "no change" and moves are measured against it. The baseline carries the
+        share of the combination nearest to it. Without changes, the heuristic grid weights stay.
+        """
+        if changes:
+            baseline_price = self._baseline_price()
+            moves = [self._project_price(*combo) / baseline_price - 1 for combo in combos]
+            margin = MARGIN_ALERT_THRESHOLD_PCT / 100
+            shares = [round(share, 6) for share in move_shares(changes, moves, margin)]
+            return shares, shares[int(np.argmin(np.abs(moves)))], HISTORICAL_FREQUENCY
+        total_weight = self._total_weight()
+        return (
+            [
+                round(self._weight(exchange, harvest) / total_weight, 4)
+                for exchange, harvest, _ in combos
+            ],
+            round(self._nearest_weight() / total_weight, 4),
+            HEURISTIC_WEIGHTS,
         )
 
     def _project_price(self, exchange: float, harvest: float, premium: float) -> float:

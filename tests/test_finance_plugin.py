@@ -126,6 +126,32 @@ def _make_hypothesis_result(n: int = 1) -> HypothesisResult:
     )
 
 
+TEN = [0.06, 0.06, -0.06, -0.06, 0.0, 0.0, 0.02, -0.02, 0.01, -0.01]
+
+
+def _series_from_changes(changes: list[float], start: float) -> list[float]:
+    values = [start, start]
+    for change in changes:
+        values.append(values[-2] * (1 + change))
+    return values
+
+
+def _history_result(
+    history: dict[str, list[float]], context: dict[str, float] | None = None
+) -> HypothesisResult:
+    """Build a HypothesisResult carrying observed levels and their weekly history."""
+    return HypothesisResult(
+        hypotheses=[_make_hypothesis()],
+        states_analyzed=4,
+        context=context or {},
+        history=history,
+    )
+
+
+def _grid(result: SimulationResult) -> list[Scenario]:
+    return [s for s in result.scenarios if s.scenario_id != result.baseline.scenario_id]
+
+
 # ---------------------------------------------------------------------------
 # Config
 # ---------------------------------------------------------------------------
@@ -408,6 +434,63 @@ class TestFinanceScenarioEngine:
         below = [s for s in result.scenarios if s.projected_outcome["exchange_rate"] < 6.30]
         assert len(below) == 9
         assert all("strengthens" not in s.name for s in below)
+
+    @pytest.mark.offline
+    async def test_finance_probabilities_follow_past_move_frequency(self):
+        rates = _series_from_changes(TEN, 5.0)
+
+        result = await self._make_engine().simulate(_history_result({"exchange_rate": rates}))
+
+        base = result.baseline.projected_outcome["exchange_rate"]
+        grid = _grid(result)
+        up = [s for s in grid if s.projected_outcome["exchange_rate"] > base * 1.05]
+        down = [s for s in grid if s.projected_outcome["exchange_rate"] < base * 0.95]
+        assert {s.probability_method for s in result.scenarios} == {"historical_frequency_centered"}
+        assert sum(s.probability for s in grid) == pytest.approx(1.0)
+        assert sum(s.probability for s in up) == pytest.approx(0.2)
+        assert sum(s.probability for s in down) == pytest.approx(0.2)
+
+    @pytest.mark.offline
+    async def test_finance_probabilities_without_selic_history_stay_on_baseline_selic(self):
+        rates = _series_from_changes(TEN, 5.0)
+
+        result = await self._make_engine().simulate(_history_result({"exchange_rate": rates}))
+
+        off_baseline = [s for s in result.scenarios if s.projected_outcome["selic_rate"] != 13.25]
+        assert off_baseline
+        assert all(s.probability == 0 for s in off_baseline)
+
+    @pytest.mark.offline
+    async def test_finance_probabilities_split_by_selic_history(self):
+        history = {
+            "exchange_rate": _series_from_changes(TEN, 5.0),
+            "selic_rate": [13.25] * 6 + [14.25] * 6,
+        }
+        engine = self._make_engine(selic_scenarios=[13.25, 14.25, 15.25])
+
+        result = await engine.simulate(_history_result(history, {"selic_rate": 14.25}))
+
+        by_selic: dict[float, float] = {}
+        for scenario in _grid(result):
+            selic = scenario.projected_outcome["selic_rate"]
+            by_selic[selic] = by_selic.get(selic, 0.0) + scenario.probability
+        assert by_selic == {
+            13.25: pytest.approx(0.0),
+            14.25: pytest.approx(0.8),
+            15.25: pytest.approx(0.2),
+        }
+
+    @pytest.mark.offline
+    async def test_finance_probabilities_short_history_keep_grid_weights(self):
+        rates = _series_from_changes(TEN, 5.0)
+
+        short = await self._make_engine().simulate(_history_result({"exchange_rate": rates[:9]}))
+        unseen = await self._make_engine().simulate(_history_result({}))
+        enough = await self._make_engine().simulate(_history_result({"exchange_rate": rates[:10]}))
+
+        assert {s.probability_method for s in short.scenarios} == {"inverse_distance_to_baseline"}
+        assert [s.probability for s in short.scenarios] == [s.probability for s in unseen.scenarios]
+        assert {s.probability_method for s in enough.scenarios} == {"historical_frequency_centered"}
 
 
 # ---------------------------------------------------------------------------

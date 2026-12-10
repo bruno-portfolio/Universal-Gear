@@ -385,7 +385,7 @@ Projects multiple scenarios from hypotheses, each with assumptions and risk leve
 
 Model validator `at_least_two_scenarios` -- `scenarios` must contain at least 2 entries (`MIN_SCENARIOS = 2`).
 
-Built-in models: Monte Carlo scenarios are percentile bands, with `probability` as the band mass and `confidence_interval` as the band range. Grid models (`conditional`, `agro`, `finance`) normalize `probability` so the grid sums to 1; the baseline carries the probability of the grid point nearest to it, since the baseline may lie off the grid. In `agro`, `sensitivity` is each variable's share of the projected price range over its grid.
+Built-in models: Monte Carlo scenarios are percentile bands, with `probability` as the band mass and `confidence_interval` as the band range. Grid models (`conditional`, `agro`, `finance`) normalize `probability` so the grid sums to 1; the baseline carries the probability of the grid point nearest to it, since the baseline may lie off the grid. In `conditional` the weights are heuristic (`inverse_distance_to_baseline`). In `agro` and `finance`, when `HypothesisResult.history` holds at least 10 weekly values, each past two-week change of the series, minus the mean of those changes, goes to the scenario whose projected move is nearest on the same side of the 5% alert margin (`historical_frequency_centered`): the scenarios beyond the margin add up to the share of past changes that went that far. This measures how large moves have been, not their direction. With less history the heuristic weights stay. In `agro`, `sensitivity` is each variable's share of the projected price range over its grid.
 
 ### JSON Example
 

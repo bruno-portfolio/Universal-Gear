@@ -28,6 +28,12 @@ class FinanceConfig(BaseModel):
     sample: bool = False
 
 
+EXCHANGE_ALERT_THRESHOLD_PCT = 5.0
+MOVE_HORIZON_PERIODS = 2
+MIN_CHANGES = 8
+HISTORICAL_FREQUENCY = "historical_frequency_centered"
+HEURISTIC_WEIGHTS = "inverse_distance_to_baseline"
+
 # BCB SGS series codes for each indicator
 SGS_SERIES: dict[str, int] = {
     "selic": 432,

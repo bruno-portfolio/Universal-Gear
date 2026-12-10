@@ -17,9 +17,8 @@ from universal_gear.core.contracts import (
 )
 from universal_gear.core.interfaces import BaseDecider
 from universal_gear.core.registry import register_action
-from universal_gear.plugins.finance.config import FinanceConfig
+from universal_gear.plugins.finance.config import EXCHANGE_ALERT_THRESHOLD_PCT, FinanceConfig
 
-EXCHANGE_ALERT_THRESHOLD_PCT = 5.0
 EXPIRY_DAYS = 14
 MIN_PROBABILITY = 0.3
 RISK_RANK: dict[RiskLevel, int] = {

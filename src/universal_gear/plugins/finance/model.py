@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import numpy as np
 from pydantic import BaseModel, Field
 
 from universal_gear.core.contracts import (
@@ -15,7 +16,15 @@ from universal_gear.core.contracts import (
 )
 from universal_gear.core.interfaces import BaseSimulator
 from universal_gear.core.registry import register_model
-from universal_gear.plugins.finance.config import FinanceConfig
+from universal_gear.core.stats import centered_changes, move_shares
+from universal_gear.plugins.finance.config import (
+    EXCHANGE_ALERT_THRESHOLD_PCT,
+    HEURISTIC_WEIGHTS,
+    HISTORICAL_FREQUENCY,
+    MIN_CHANGES,
+    MOVE_HORIZON_PERIODS,
+    FinanceConfig,
+)
 
 if TYPE_CHECKING:
     from uuid import UUID
@@ -52,8 +61,10 @@ class FinanceScenarioEngine(BaseSimulator[FinanceModelConfig]):
     async def simulate(self, hypotheses: HypothesisResult) -> SimulationResult:
         self._apply_context(hypotheses.context)
         source_ids = [h.hypothesis_id for h in hypotheses.hypotheses]
-        scenarios = self._build_scenarios(source_ids)
-        baseline = self._build_baseline(source_ids)
+        exchange_changes = self._changes(hypotheses.history, "exchange_rate")
+        selic_changes = self._changes(hypotheses.history, "selic_rate")
+        scenarios = self._build_scenarios(source_ids, exchange_changes, selic_changes)
+        baseline = self._build_baseline(source_ids, exchange_changes, selic_changes)
 
         return SimulationResult(
             scenarios=[baseline, *scenarios],
@@ -70,59 +81,63 @@ class FinanceScenarioEngine(BaseSimulator[FinanceModelConfig]):
         if updates:
             self.config = self.config.model_copy(update=updates)
 
-    def _build_scenarios(self, source_ids: list[UUID]) -> list[Scenario]:
+    def _build_scenarios(
+        self, source_ids: list[UUID], exchange_changes: list[float], selic_changes: list[float]
+    ) -> list[Scenario]:
         scenarios: list[Scenario] = []
-        total_weight = self._total_weight()
+        probabilities, _, probability_method = self._probabilities(exchange_changes, selic_changes)
 
-        for exchange in self.config.exchange_scenarios:
-            for selic in self.config.selic_scenarios:
-                label = f"USD/BRL {exchange:.2f} x SELIC {selic:.2f}%"
-                cost_index = self._cost_index(exchange, selic)
-                vol = self.config.volatility
+        for (exchange, selic), probability in zip(self._grid(), probabilities, strict=True):
+            label = f"USD/BRL {exchange:.2f} x SELIC {selic:.2f}%"
+            cost_index = self._cost_index(exchange, selic)
+            vol = self.config.volatility
 
-                scenarios.append(
-                    Scenario(
-                        name=label,
-                        description=(f"USD/BRL at {exchange:.2f}, SELIC at {selic:.2f}% p.a."),
-                        assumptions=[
-                            Assumption(
-                                variable="exchange_rate",
-                                assumed_value=exchange,
-                                justification="USD/BRL scenario assumption",
-                            ),
-                            Assumption(
-                                variable="selic_rate",
-                                assumed_value=selic,
-                                justification="SELIC target rate assumption",
-                            ),
-                        ],
-                        projected_outcome={
-                            "exchange_rate": round(exchange, 4),
-                            "selic_rate": round(selic, 2),
-                            "cost_index": round(cost_index, 4),
-                        },
-                        confidence_interval=(
-                            round(exchange * (1 - vol), 4),
-                            round(exchange * (1 + vol), 4),
+            scenarios.append(
+                Scenario(
+                    name=label,
+                    description=(f"USD/BRL at {exchange:.2f}, SELIC at {selic:.2f}% p.a."),
+                    assumptions=[
+                        Assumption(
+                            variable="exchange_rate",
+                            assumed_value=exchange,
+                            justification="USD/BRL scenario assumption",
                         ),
-                        probability=round(self._weight(exchange, selic) / total_weight, 4),
-                        probability_method="inverse_distance_to_baseline",
-                        risk_level=self._assess_risk(exchange),
-                        sensitivity={
-                            "exchange_rate": 0.6,
-                            "selic_rate": 0.4,
-                        },
-                        source_hypotheses=source_ids,
-                    )
+                        Assumption(
+                            variable="selic_rate",
+                            assumed_value=selic,
+                            justification="SELIC target rate assumption",
+                        ),
+                    ],
+                    projected_outcome={
+                        "exchange_rate": round(exchange, 4),
+                        "selic_rate": round(selic, 2),
+                        "cost_index": round(cost_index, 4),
+                    },
+                    confidence_interval=(
+                        round(exchange * (1 - vol), 4),
+                        round(exchange * (1 + vol), 4),
+                    ),
+                    probability=probability,
+                    probability_method=probability_method,
+                    risk_level=self._assess_risk(exchange),
+                    sensitivity={
+                        "exchange_rate": 0.6,
+                        "selic_rate": 0.4,
+                    },
+                    source_hypotheses=source_ids,
                 )
+            )
 
         return scenarios
 
-    def _build_baseline(self, source_ids: list[UUID]) -> Scenario:
+    def _build_baseline(
+        self, source_ids: list[UUID], exchange_changes: list[float], selic_changes: list[float]
+    ) -> Scenario:
         exchange = self.config.baseline_exchange
         selic = self.config.baseline_selic
         cost_index = self._cost_index(exchange, selic)
         vol = self.config.volatility
+        _, probability, probability_method = self._probabilities(exchange_changes, selic_changes)
 
         return Scenario(
             name="baseline (status quo)",
@@ -148,8 +163,8 @@ class FinanceScenarioEngine(BaseSimulator[FinanceModelConfig]):
                 round(exchange * (1 - vol), 4),
                 round(exchange * (1 + vol), 4),
             ),
-            probability=round(self._nearest_weight() / self._total_weight(), 4),
-            probability_method="inverse_distance_to_baseline",
+            probability=probability,
+            probability_method=probability_method,
             risk_level=RiskLevel.MEDIUM,
             sensitivity={
                 "exchange_rate": 0.6,
@@ -168,20 +183,77 @@ class FinanceScenarioEngine(BaseSimulator[FinanceModelConfig]):
 
         return 1.0 + fx_impact * 0.6 + rate_impact * 0.4
 
-    def _total_weight(self) -> float:
-        return sum(
-            self._weight(exchange, selic)
-            for exchange in self.config.exchange_scenarios
-            for selic in self.config.selic_scenarios
+    def _exchange_levels(self) -> list[float]:
+        return self.config.exchange_scenarios
+
+    def _selic_levels(self) -> list[float]:
+        return self.config.selic_scenarios
+
+    def _grid(self) -> list[tuple[float, float]]:
+        return [
+            (exchange, selic)
+            for exchange in self._exchange_levels()
+            for selic in self._selic_levels()
+        ]
+
+    def _changes(self, history: dict[str, list[float]], signal_name: str) -> list[float]:
+        changes = centered_changes(history.get(signal_name, []), MOVE_HORIZON_PERIODS)
+        return changes if len(changes) >= MIN_CHANGES else []
+
+    def _probabilities(
+        self, exchange_changes: list[float], selic_changes: list[float]
+    ) -> tuple[list[float], float, str]:
+        """Probability of each grid point in grid order, the baseline's, and the method behind them.
+
+        With ``exchange_changes``, each past centered change of the rate goes to the exchange level
+        whose move against the baseline is nearest on the same side of the alert margin, so the
+        levels beyond the margin add up to the share of past changes that went that far. The SELIC
+        levels split each exchange share by the frequency of the SELIC changes, without sides; with
+        no SELIC changes the level nearest to the baseline takes it all, since no SELIC move was
+        observed. The baseline carries the probability of the grid point nearest to it. Without
+        exchange changes, the heuristic grid weights stay.
+        """
+        if not exchange_changes:
+            total_weight = self._total_weight()
+            return (
+                [
+                    round(self._weight(exchange, selic) / total_weight, 4)
+                    for exchange, selic in self._grid()
+                ],
+                round(self._nearest_weight() / total_weight, 4),
+                HEURISTIC_WEIGHTS,
+            )
+        base_exchange = self.config.baseline_exchange
+        base_selic = self.config.baseline_selic
+        exchange_moves = [level / base_exchange - 1 for level in self._exchange_levels()]
+        selic_moves = [
+            (level - base_selic) / base_selic if base_selic else 0.0
+            for level in self._selic_levels()
+        ]
+        exchange_shares = move_shares(
+            exchange_changes, exchange_moves, EXCHANGE_ALERT_THRESHOLD_PCT / 100
         )
+        selic_shares = move_shares(selic_changes or [0.0], selic_moves)
+        baseline_share = (
+            exchange_shares[int(np.argmin(np.abs(exchange_moves)))]
+            * selic_shares[int(np.argmin(np.abs(selic_moves)))]
+        )
+        return (
+            [
+                round(exchange_share * selic_share, 6)
+                for exchange_share in exchange_shares
+                for selic_share in selic_shares
+            ],
+            round(baseline_share, 6),
+            HISTORICAL_FREQUENCY,
+        )
+
+    def _total_weight(self) -> float:
+        return sum(self._weight(exchange, selic) for exchange, selic in self._grid())
 
     def _nearest_weight(self) -> float:
         """Weight of the grid point closest to the baseline, which may lie off the grid."""
-        return max(
-            self._weight(exchange, selic)
-            for exchange in self.config.exchange_scenarios
-            for selic in self.config.selic_scenarios
-        )
+        return max(self._weight(exchange, selic) for exchange, selic in self._grid())
 
     def _weight(self, exchange: float, selic: float) -> float:
         """Heuristic weight that falls with the distance to the baseline levels.
@@ -190,10 +262,10 @@ class FinanceScenarioEngine(BaseSimulator[FinanceModelConfig]):
         sums to one; the baseline takes the weight of its nearest point.
         """
         ex_dist = abs(exchange - self.config.baseline_exchange)
-        ex_spread = max(self.config.exchange_scenarios) - min(self.config.exchange_scenarios)
+        ex_spread = max(self._exchange_levels()) - min(self._exchange_levels())
 
         selic_dist = abs(selic - self.config.baseline_selic)
-        selic_spread = max(self.config.selic_scenarios) - min(self.config.selic_scenarios)
+        selic_spread = max(self._selic_levels()) - min(self._selic_levels())
 
         norm_ex = ex_dist / ex_spread if ex_spread else 0.0
         norm_selic = selic_dist / selic_spread if selic_spread else 0.0

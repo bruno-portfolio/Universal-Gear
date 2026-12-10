@@ -29,6 +29,12 @@ class AgroConfig(BaseModel):
     sample: bool = False
 
 
+MARGIN_ALERT_THRESHOLD_PCT = 5.0
+MOVE_HORIZON_PERIODS = 2
+MIN_CHANGES = 8
+HISTORICAL_FREQUENCY = "historical_frequency_centered"
+HEURISTIC_WEIGHTS = "inverse_distance_to_baseline"
+
 SACA_60KG_TO_TON = 1000 / 60
 
 COMMODITY_UNITS: dict[str, str] = {

@@ -121,6 +121,26 @@ def _make_hypothesis_result(n: int = 1) -> HypothesisResult:
     )
 
 
+TEN = [0.06, 0.06, -0.06, -0.06, 0.0, 0.0, 0.02, -0.02, 0.01, -0.01]
+
+
+def _series_from_changes(changes: list[float], start: float) -> list[float]:
+    values = [start, start]
+    for change in changes:
+        values.append(values[-2] * (1 + change))
+    return values
+
+
+def _price_history_result(price: float, history: list[float]) -> HypothesisResult:
+    """Build a HypothesisResult carrying an observed price and its weekly history."""
+    return HypothesisResult(
+        hypotheses=[_make_hypothesis()],
+        states_analyzed=len(history),
+        context={"price": price},
+        history={"price": history},
+    )
+
+
 class TestAgroConfig:
     @pytest.mark.offline
     def test_default_commodity(self):
@@ -384,6 +404,53 @@ class TestAgroScenarioEngine:
         """When constructed with AgroConfig, engine internally uses AgroModelConfig defaults."""
         engine = AgroScenarioEngine(config=AgroConfig())
         assert engine.config.base_price_brl == 130.0
+
+    @pytest.mark.offline
+    async def test_agro_probabilities_follow_past_move_frequency(self):
+        prices = _series_from_changes(TEN, 2000.0)
+
+        result = await self._make_engine().simulate(_price_history_result(prices[-1], prices))
+
+        base = result.baseline.projected_outcome["price_brl"]
+        grid = [s for s in result.scenarios if s.scenario_id != result.baseline.scenario_id]
+        up = [s for s in grid if s.projected_outcome["price_brl"] > base * 1.05]
+        down = [s for s in grid if s.projected_outcome["price_brl"] < base * 0.95]
+        assert {s.probability_method for s in result.scenarios} == {"historical_frequency_centered"}
+        assert sum(s.probability for s in grid) == pytest.approx(1.0)
+        assert sum(s.probability for s in up) == pytest.approx(0.2)
+        assert sum(s.probability for s in down) == pytest.approx(0.2)
+        assert {s.name: s.probability for s in up if s.probability} == {
+            "mid FX x weak harvest + premium 3%": pytest.approx(0.2)
+        }
+        assert {s.name: s.probability for s in down if s.probability} == {
+            "mid FX x strong harvest + premium 3%": pytest.approx(0.2)
+        }
+        assert result.baseline.probability == pytest.approx(0.2)
+
+    @pytest.mark.offline
+    async def test_agro_probabilities_ignore_the_drift_of_the_window(self):
+        prices = _series_from_changes([change + 0.035 for change in TEN], 2000.0)
+
+        result = await self._make_engine().simulate(_price_history_result(prices[-1], prices))
+
+        base = result.baseline.projected_outcome["price_brl"]
+        grid = [s for s in result.scenarios if s.scenario_id != result.baseline.scenario_id]
+        up = [s for s in grid if s.projected_outcome["price_brl"] > base * 1.05]
+        down = [s for s in grid if s.projected_outcome["price_brl"] < base * 0.95]
+        assert sum(s.probability for s in up) == pytest.approx(0.2)
+        assert sum(s.probability for s in down) == pytest.approx(0.2)
+
+    @pytest.mark.offline
+    async def test_agro_probabilities_short_history_keep_grid_weights(self):
+        prices = _series_from_changes(TEN, 2000.0)
+
+        short = await self._make_engine().simulate(_price_history_result(prices[-1], prices[:9]))
+        unseen = await self._make_engine().simulate(_price_history_result(prices[-1], []))
+        enough = await self._make_engine().simulate(_price_history_result(prices[-1], prices[:10]))
+
+        assert {s.probability_method for s in short.scenarios} == {"inverse_distance_to_baseline"}
+        assert [s.probability for s in short.scenarios] == [s.probability for s in unseen.scenarios]
+        assert {s.probability_method for s in enough.scenarios} == {"historical_frequency_centered"}
 
 
 class TestAgroActionEmitter:
