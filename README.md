@@ -57,10 +57,10 @@ Output looks like this:
 
 ```
 ┌──────── Universal Gear - agro pipeline ───────┐
-│ OK  Observation  90 events │ reliability: 0.93 │
-│ OK  Compression  13 states │ weekly            │
+│ OK  Observation  90 events │ reliability: 0.85 │
+│ OK  Compression  18 states │ weekly            │
 │ OK  Hypothesis   1 hypotheses                  │
-│ OK  Simulation   baseline + 9 scenarios        │
+│ OK  Simulation   baseline + 27 scenarios       │
 │ OK  Decision     1 decisions │ report           │
 │ OK  Feedback     1 scorecards │ pending          │
 └────── SUCCESS - total: 0.0s ──────────────────┘
