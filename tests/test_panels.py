@@ -268,6 +268,14 @@ class TestGroupDecisions:
         assert groups[0].scenario_summary == "2 scenarios"
         assert "of 3" not in groups[0].scenario_summary
 
+    def test_scenario_summary_one_member_in_the_singular(self):
+        decision = _make_decision(recommendation="Price at 100 (+5.0% vs baseline).")
+        (with_pct,) = _group_decisions([decision])
+        (without_pct,) = _group_decisions([_make_decision()])
+
+        assert with_pct.scenario_summary.startswith("1 scenario projects upside")
+        assert without_pct.scenario_summary == "1 scenario"
+
 
 @pytest.mark.offline
 class TestSummaryLine:
@@ -314,7 +322,13 @@ class TestSummaryLine:
         groups = _group_decisions(decisions)
         summary = _render_summary_line(groups, total=1)
 
-        assert "0 of 1 decisions recommend action" in summary
+        assert "0 of 1 decision recommend action" in summary
+
+    def test_one_decision_in_the_singular(self):
+        groups = _group_decisions([_make_decision()])
+
+        assert "1 of 1 decision recommends action" in _render_summary_line(groups, total=1)
+        assert "1 of 3 decisions recommends action" in _render_summary_line(groups, total=3)
 
 
 @pytest.mark.offline

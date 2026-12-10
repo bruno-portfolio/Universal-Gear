@@ -11,6 +11,8 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
+from universal_gear.cli.export import _count
+
 if TYPE_CHECKING:
     from rich.console import Console
 
@@ -166,8 +168,9 @@ def _build_scenario_summary(decisions: list[DecisionObject]) -> str:
             spread = f"{lo_abs:.1f}%"
         else:
             spread = f"{min(lo_abs, hi_abs):.1f}% and {max(lo_abs, hi_abs):.1f}%"
-        return f"{n} scenarios project {direction} between {spread}"
-    return f"{n} scenarios"
+        verb = "projects" if n == 1 else "project"
+        return f"{_count(n, 'scenario', 'scenarios')} {verb} {direction} between {spread}"
+    return _count(n, "scenario", "scenarios")
 
 
 def _risk_range_label(risk_levels: set[RiskLevel]) -> str:
@@ -251,7 +254,8 @@ def _render_summary_line(groups: list[DecisionGroup], total: int) -> str:
             parts.append(
                 f"scenarios indicate {lo_fmt:.1f}%-{hi_fmt:.1f}% {direction}"
             )
-    parts.append(f"{action_count} of {total} decisions recommend action")
+    verb = "recommends" if action_count == 1 else "recommend"
+    parts.append(f"{action_count} of {_count(total, 'decision', 'decisions')} {verb} action")
     return "Summary: " + ". ".join(parts) + "."
 
 
@@ -412,10 +416,9 @@ def render_track_record(
     table.add_row("Scorecards", str(len(feedback.scorecards)))
 
     if source_degradations > 0:
-        noun = "degradation" if source_degradations == 1 else "degradations"
         table.add_row(
             "Source Issues",
-            Text(f"{source_degradations} {noun}", style="yellow"),
+            Text(_count(source_degradations, "degradation", "degradations"), style="yellow"),
         )
 
     if feedback.accuracy_trend:

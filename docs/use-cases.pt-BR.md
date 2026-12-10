@@ -24,10 +24,10 @@ A ferramenta busca dados reais de preços da CEPEA, comprime o ruído diário em
 +-------- Universal Gear - agro pipeline --------+
 | OK  Observation   12 events | reliability: 1.00 |
 | OK  Compression   3 states | weekly             |
-| OK  Hypothesis    1 hypotheses                   |
+| OK  Hypothesis    1 hypothesis                   |
 | OK  Simulation    baseline + 27 scenarios        |
-| OK  Decision      1 decisions | report           |
-| OK  Feedback      1 scorecards | pending         |
+| OK  Decision      1 decision | report            |
+| OK  Feedback      1 scorecard | pending          |
 +-------- SUCCESS - total: 2.1s -------------------+
 ```
 
