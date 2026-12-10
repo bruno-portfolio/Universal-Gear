@@ -148,7 +148,7 @@ Para um passo a passo completo, veja [plugins.pt-BR.md](plugins.pt-BR.md). Para 
 ugear run agro --sample --output xlsx
 ```
 
-Isso cria um arquivo `.xlsx` com sete abas -- uma por etapa do pipeline mais um dashboard. Abra-o no Excel ou no Google Sheets. Cada aba contém os resultados do pipeline para aquela etapa, com cabeçalhos de coluna e uma linha de resumo. A aba DASHBOARD resume a execução: total de decisões e decisões acionáveis, taxa de acerto e erro percentual absoluto médio das previsões conferidas (N/A enquanto todas as decisões aguardam o resultado observado), número de fontes degradadas, duração total e status do pipeline.
+Isso cria um arquivo `.xlsx` com sete abas -- uma por etapa do pipeline mais um dashboard. Abra-o no Excel ou no Google Sheets. Cada aba de etapa começa com uma linha de instrução que a descreve e uma linha de cabeçalhos de coluna, seguidas dos resultados do pipeline para aquela etapa, um por linha. A aba DASHBOARD resume a execução: total de decisões e decisões acionáveis, taxa de acerto e erro percentual absoluto médio das previsões conferidas (N/A enquanto todas as decisões aguardam o resultado observado), número de fontes degradadas, duração total e status do pipeline.
 
 Você não precisa preencher nada. O pipeline já executou, coletou dados, detectou tendências, projetou cenários e gerou recomendações. Seu trabalho é revisar a aba de decisões, comparar os cenários e agir com base nos alertas.
 

@@ -42,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The track record writes "1 degradation" in the singular
 - `ZScoreAnalyzerConfig.window_size` rejects values below 3, which never flagged anything (1–2) or silently used the whole series (0)
 - Stage summaries (terminal and CSV) use the singular for one item ("1 hypothesis", "1 decision", "1 scorecard")
+- Docs: the use-cases guide describes each xlsx sheet as an instruction line, a header and one row per item
 
 ### Added
 
