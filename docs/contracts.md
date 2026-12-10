@@ -615,6 +615,8 @@ Evaluates past decisions against observed reality and updates source reliability
 
 `decision_outcome` is `beneficial`, `neutral` or `detrimental` when the monitor compared predictions with observed values, and `pending` when it had none. Pending scorecards have no `predictions_vs_reality` and are left out of hit rate, error and bias. The `backtest` monitor reads observed values from `BacktestConfig.actuals` (metric to value) and checks each decision condition against them.
 
+The `backtest` monitor records each condition's threshold as `predicted`. With `conditional_alert` the threshold is the scenario's projected spread, so `error_pct` measures the projection. With a fixed margin, as in the `agro` and `finance` actions, `error_pct` is the distance between the observed value and the margin, and the hit (`within_confidence`) is the reliable metric.
+
 **FeedbackResult** -- Full output of the Feedback stage.
 
 | Field | Type | Default |

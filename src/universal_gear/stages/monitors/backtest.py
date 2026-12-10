@@ -33,6 +33,11 @@ class BacktestMonitor(BaseMonitor[BacktestConfig]):
 
     A condition counts as a hit when the observed value meets it. Decisions whose conditions have
     no observed value yet stay pending instead of being scored against an invented outcome.
+
+    ``predicted`` is the condition's threshold. With ``conditional_alert`` the threshold is the
+    scenario's projected spread, so the error measures the projection. With a fixed margin, as in
+    the ``agro`` and ``finance`` actions, the error is the distance from the margin and the hit is
+    the reliable metric.
     """
 
     async def evaluate(self, decision: DecisionResult) -> FeedbackResult:

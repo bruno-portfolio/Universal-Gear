@@ -617,6 +617,8 @@ Avalia decisões passadas em relação à realidade observada e atualiza a confi
 
 `decision_outcome` é `beneficial`, `neutral` ou `detrimental` quando o monitor comparou as previsões com valores observados, e `pending` quando não havia nenhum. Scorecards pendentes não têm `predictions_vs_reality` e ficam fora da taxa de acerto, do erro e do viés. O monitor `backtest` lê os valores observados de `BacktestConfig.actuals` (métrica para valor) e confere cada condição da decisão contra eles.
 
+O monitor `backtest` registra o limiar de cada condição como `predicted`. Com o `conditional_alert`, o limiar é o spread projetado do cenário, então `error_pct` mede a projeção. Com uma margem fixa, como nas ações `agro` e `finance`, `error_pct` é a distância entre o valor observado e a margem, e o acerto (`within_confidence`) é a métrica confiável.
+
 **FeedbackResult** -- Saída completa do estágio de Feedback.
 
 | Campo | Tipo | Padrão |
