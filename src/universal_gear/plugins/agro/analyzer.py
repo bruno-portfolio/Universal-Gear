@@ -18,7 +18,7 @@ from universal_gear.core.interfaces import BaseAnalyzer
 from universal_gear.core.registry import register_analyzer
 from universal_gear.plugins.agro.config import AgroConfig
 
-SEASONAL_DEVIATION_THRESHOLD = 1.5
+DEVIATION_THRESHOLD = 1.5
 SPREAD_THRESHOLD_PCT = 5.0
 MIN_STATES_FOR_ANALYSIS = 3
 HYPOTHESIS_VALIDITY_DAYS = 30
@@ -26,13 +26,13 @@ HYPOTHESIS_VALIDITY_DAYS = 30
 
 @register_analyzer("agro")
 class AgroAnalyzer(BaseAnalyzer[AgroConfig]):
-    """Detects agro-specific anomalies: seasonal price deviations and spread signals."""
+    """Detects agro-specific anomalies: price deviations from the recent mean and trends."""
 
     async def analyze(self, compression: CompressionResult) -> HypothesisResult:
         hypotheses: list[Hypothesis] = []
 
         if len(compression.states) >= MIN_STATES_FOR_ANALYSIS:
-            hypotheses.extend(self._check_seasonal_price(compression.states))
+            hypotheses.extend(self._check_price_deviation(compression.states))
             hypotheses.extend(self._check_price_trend(compression.states))
 
         if not hypotheses:
@@ -65,7 +65,7 @@ class AgroAnalyzer(BaseAnalyzer[AgroConfig]):
         return Hypothesis(
             statement=(f"{self.config.commodity.title()} price within normal range ({summary})"),
             rationale=(
-                f"No seasonal deviations or persistent trends detected "
+                f"No deviation from the recent mean or persistent trend detected "
                 f"across {len(states)} weekly states. "
                 f"Market conditions are within historical parameters."
             ),
@@ -76,23 +76,23 @@ class AgroAnalyzer(BaseAnalyzer[AgroConfig]):
                 ValidationCriterion(
                     metric="price_deviation_std",
                     operator="between",
-                    threshold=(-SEASONAL_DEVIATION_THRESHOLD, SEASONAL_DEVIATION_THRESHOLD),
-                    description="Price remains within seasonal norms",
+                    threshold=(-DEVIATION_THRESHOLD, DEVIATION_THRESHOLD),
+                    description="Price remains within its recent range",
                 ),
             ],
             falsification_criteria=[
                 ValidationCriterion(
                     metric="price_deviation_std",
                     operator="gt",
-                    threshold=SEASONAL_DEVIATION_THRESHOLD,
-                    description="Price breaks out of seasonal range",
+                    threshold=DEVIATION_THRESHOLD,
+                    description="Price breaks out of its recent range",
                 ),
             ],
             competing_hypotheses=["delayed_reaction", "new_equilibrium"],
             source_states=source_ids,
         )
 
-    def _check_seasonal_price(self, states: list[MarketState]) -> list[Hypothesis]:
+    def _check_price_deviation(self, states: list[MarketState]) -> list[Hypothesis]:
         prices = _extract_signal(states, "price")
         if len(prices) < MIN_STATES_FOR_ANALYSIS:
             return []
@@ -106,7 +106,7 @@ class AgroAnalyzer(BaseAnalyzer[AgroConfig]):
         current = arr[-1]
         deviation = (current - mean) / std
 
-        if abs(deviation) < SEASONAL_DEVIATION_THRESHOLD:
+        if abs(deviation) < DEVIATION_THRESHOLD:
             return []
 
         direction = "above" if deviation > 0 else "below"
@@ -117,23 +117,22 @@ class AgroAnalyzer(BaseAnalyzer[AgroConfig]):
             Hypothesis(
                 statement=(
                     f"{self.config.commodity.title()} price {abs(deviation):.1f} std devs "
-                    f"{direction} seasonal mean"
+                    f"{direction} recent mean"
                 ),
                 rationale=(
                     f"Current price {current:.2f} vs mean {mean:.2f} (std {std:.2f}). "
                     f"This may indicate a supply/demand imbalance for {self.config.commodity}."
                 ),
                 status=HypothesisStatus.PENDING,
-                confidence=min(abs(deviation) / (SEASONAL_DEVIATION_THRESHOLD * 2), 1.0),
+                confidence=min(abs(deviation) / (DEVIATION_THRESHOLD * 2), 1.0),
                 valid_until=now + timedelta(days=HYPOTHESIS_VALIDITY_DAYS),
                 validation_criteria=[
                     ValidationCriterion(
                         metric="price_deviation_std",
                         operator="gt" if deviation > 0 else "lt",
-                        threshold=SEASONAL_DEVIATION_THRESHOLD,
+                        threshold=DEVIATION_THRESHOLD,
                         description=(
-                            f"Price deviation persists beyond"
-                            f" {SEASONAL_DEVIATION_THRESHOLD} std devs"
+                            f"Price deviation persists beyond {DEVIATION_THRESHOLD} std devs"
                         ),
                     ),
                 ],
@@ -142,7 +141,7 @@ class AgroAnalyzer(BaseAnalyzer[AgroConfig]):
                         metric="price_deviation_std",
                         operator="between",
                         threshold=(-1.0, 1.0),
-                        description="Price returns within 1 std dev of seasonal mean",
+                        description="Price returns within 1 std dev of the recent mean",
                     ),
                 ],
                 competing_hypotheses=[

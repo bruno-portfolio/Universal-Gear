@@ -168,25 +168,25 @@ class TestAgroAnalyzer:
 
     @pytest.mark.offline
     async def test_returns_empty_when_std_zero(self):
-        """All identical prices produce std==0, so no seasonal deviation is flagged."""
+        """All identical prices produce std==0, so no deviation is flagged."""
         analyzer = self._make_analyzer()
         compression = _make_compression([100.0, 100.0, 100.0, 100.0, 100.0])
 
         result = await analyzer.analyze(compression)
-        seasonal = [h for h in result.hypotheses if "std dev" in h.statement.lower()]
-        assert seasonal == []
+        deviations = [h for h in result.hypotheses if "std dev" in h.statement.lower()]
+        assert deviations == []
 
     @pytest.mark.offline
-    async def test_check_seasonal_price_detects_high_deviation(self):
-        """A large spike in the last price should exceed SEASONAL_DEVIATION_THRESHOLD."""
+    async def test_check_price_deviation_detects_high_deviation(self):
+        """A large spike in the last price should exceed DEVIATION_THRESHOLD."""
         analyzer = self._make_analyzer()
         prices = [100.0, 102.0, 98.0, 101.0, 200.0]
         compression = _make_compression(prices)
 
         result = await analyzer.analyze(compression)
-        seasonal = [h for h in result.hypotheses if "above" in h.statement]
-        assert len(seasonal) == 1
-        assert "above seasonal mean" in seasonal[0].statement
+        deviations = [h for h in result.hypotheses if "above" in h.statement]
+        assert len(deviations) == 1
+        assert "above recent mean" in deviations[0].statement
 
     @pytest.mark.offline
     async def test_check_price_trend_rising(self):

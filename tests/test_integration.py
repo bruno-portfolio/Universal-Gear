@@ -237,7 +237,7 @@ async def test_agro_processor_produces_states():
 
 @pytest.mark.offline
 @pytest.mark.asyncio
-async def test_agro_analyzer_detects_seasonal_deviation():
+async def test_agro_analyzer_detects_price_deviation():
     """AgroAnalyzer detects deviation when prices spike in later records."""
     collection = _build_agro_collection(
         n_records=60, base_price=130.0, price_spike_at=50, spike_magnitude=1.5
