@@ -46,11 +46,11 @@ O pacote Python segue a convenção PEP 8 com underscores (`universal_gear`), en
 
 ---
 
-### DA-02: Sistema de Plugins -- Strategy Pattern + Entry Points
+### DA-02: Sistema de Plugins -- Strategy Pattern + Registro por Decorador
 
-Cada estágio do pipeline define uma interface abstrata (ABC). Implementações concretas são plugins registráveis descobertos em tempo de execução.
+Cada estágio do pipeline define uma interface abstrata (ABC). Implementações concretas são plugins registrados por nome.
 
-**Registro interno** utiliza um decorador:
+**O registro** utiliza um decorador, que roda quando o módulo é importado:
 
 ```python
 from universal_gear.core.contracts import CollectionResult
@@ -63,14 +63,7 @@ class MyCollector(BaseCollector):
         ...
 ```
 
-**Registro externo** utiliza entry points padrão do Python:
-
-```toml
-[project.entry-points."universal_gear.collectors"]
-my_collector = "my_package.collectors:MyCollector"
-```
-
-Esse padrão se aplica uniformemente a todos os seis tipos de estágio (`collectors`, `processors`, `analyzers`, `simulators`, `deciders`, `monitors`), proporcionando extensibilidade de primeira classe a pacotes de terceiros sem modificar o Universal Gear em si.
+Esse padrão se aplica uniformemente a todos os seis tipos de estágio, um decorador para cada (`register_collector`, `register_processor`, `register_analyzer`, `register_model`, `register_action`, `register_monitor`). A descoberta de pacotes externos via entry points não está implementada: um plugin de terceiros se registra quando seu módulo é importado, e suas classes são passadas diretamente ao `Pipeline`, sem modificar o Universal Gear em si.
 
 ---
 

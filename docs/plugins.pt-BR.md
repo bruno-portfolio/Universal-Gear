@@ -8,11 +8,11 @@ O Universal Gear é construído em torno de uma arquitetura modular de plugins q
 
 ## 1. Como o Sistema de Plugins Funciona
 
-O Universal Gear utiliza uma abordagem de **Strategy Pattern + Entry Points**:
+O Universal Gear utiliza um **Strategy Pattern** com um registro baseado em decorators:
 
 - Cada estágio do pipeline (collector, processor, analyzer, model, action, monitor) é definido por uma **classe base abstrata** que estabelece o contrato para aquele estágio.
-- **Plugins integrados** se registram por meio de decorators fornecidos pelo framework.
-- **Plugins externos** (distribuídos como pacotes separados) se registram via **entry points** do Python, permitindo que o Universal Gear os descubra automaticamente em tempo de execução sem qualquer configuração manual.
+- **Plugins** se registram por meio de decorators fornecidos pelo framework, quando seu módulo é importado.
+- A descoberta de pacotes externos via entry points não está implementada: um plugin de outro pacote se registra quando o seu código importa o módulo dele.
 
 Esse design significa que você pode trocar, combinar ou estender estágios do pipeline sem modificar o núcleo do framework.
 
@@ -60,7 +60,7 @@ class MyCollector(BaseCollector[MyConfig]):
         ...
 ```
 
-O argumento de string (`"my_source"`) é o **nome do plugin** usado para referenciar essa implementação nas configurações do pipeline.
+O argumento de string (`"my_source"`) é o **nome do plugin**: depois que o módulo é importado, `get_plugin("collector", "my_source")` devolve a classe e `list_plugins()` a lista.
 
 ### Decorators Disponíveis
 
@@ -75,31 +75,9 @@ O argumento de string (`"my_source"`) é o **nome do plugin** usado para referen
 
 ---
 
-## 4. Registro via Entry Points (Pacotes Externos)
+## 4. Pacotes Externos
 
-Quando você distribui um plugin como um pacote Python independente, o registro é feito por meio de **entry points** no `pyproject.toml` do seu pacote. O Universal Gear escaneia grupos de entry points específicos na inicialização e carrega todos os plugins que encontrar.
-
-```toml
-[project.entry-points."universal_gear.collectors"]
-my_source = "my_package.collector:MyCollector"
-
-[project.entry-points."universal_gear.processors"]
-my_processor = "my_package.processor:MyProcessor"
-
-[project.entry-points."universal_gear.analyzers"]
-my_analyzer = "my_package.analyzer:MyAnalyzer"
-
-[project.entry-points."universal_gear.models"]
-my_model = "my_package.model:MySimulator"
-
-[project.entry-points."universal_gear.actions"]
-my_action = "my_package.action:MyDecider"
-
-[project.entry-points."universal_gear.monitors"]
-my_monitor = "my_package.monitor:MyMonitor"
-```
-
-Uma vez que o pacote externo esteja instalado no mesmo ambiente do Universal Gear, os plugins ficam disponíveis automaticamente -- nenhuma alteração de código no Universal Gear é necessária.
+O Universal Gear não carrega plugins via entry points: nenhum grupo de entry points é escaneado, o `ugear plugins` lista só os plugins integrados e o `ugear run` só executa `toy`, `agro` e `finance`. Um plugin distribuído como pacote separado se registra quando o seu código importa o módulo dele; depois você passa as classes dele ao `Pipeline`, como na seção 5.
 
 ---
 
@@ -287,4 +265,4 @@ ugear plugins action
 ugear plugins monitor
 ```
 
-Isso é útil para verificar se um pacote de plugin externo foi instalado corretamente e se o Universal Gear consegue encontrá-lo.
+O comando importa só os módulos dos plugins integrados, então um plugin de outro pacote, ou um criado com `ugear new-plugin`, não aparece nele.

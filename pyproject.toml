@@ -54,8 +54,6 @@ dev = [
 [project.scripts]
 ugear = "universal_gear.cli.main:app"
 
-[project.entry-points."universal_gear.collectors"]
-
 [tool.hatch.build]
 exclude = ["nul", ".claude/", "engrenagem-universal-plano-execucao.md"]
 artifacts = ["src/universal_gear/plugins/*/fixtures/*.json"]

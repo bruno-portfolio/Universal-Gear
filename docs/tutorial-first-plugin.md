@@ -204,5 +204,5 @@ Use `--decisions-only` to focus on outputs, `--all` to see every decision, or `-
 
 - [architecture.md](architecture.md) -- Pipeline design and data flow
 - [contracts.md](contracts.md) -- Full schema reference for all stage types
-- [plugins.md](plugins.md) -- Plugin system internals and entry points
+- [plugins.md](plugins.md) -- Plugin system internals and registration
 - [cli.md](cli.md) -- CLI command reference

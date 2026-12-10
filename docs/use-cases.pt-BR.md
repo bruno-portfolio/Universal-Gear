@@ -132,7 +132,7 @@ class MyCollector(BaseCollector[MyConfig]):
 
 Cada etapa tem a mesma estrutura: uma classe base, um decorator de registro, uma entrada tipada e uma saída tipada. Os seis decorators são `register_collector`, `register_processor`, `register_analyzer`, `register_model`, `register_action` e `register_monitor`.
 
-Plugins externos podem ser distribuídos como pacotes Python independentes usando entry points padrão -- sem necessidade de alterações no Universal Gear.
+Plugins externos podem ficar em um pacote separado: importar o módulo deles os registra, e suas classes vão direto para o `Pipeline` -- sem necessidade de alterações no Universal Gear. A descoberta via entry points não está implementada.
 
 Para um passo a passo completo, veja [plugins.pt-BR.md](plugins.pt-BR.md). Para os contratos de dados entre etapas, veja [contracts.pt-BR.md](contracts.pt-BR.md). Para instalação e primeira execução, veja [quickstart.pt-BR.md](quickstart.pt-BR.md).
 

@@ -45,6 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `BacktestConfig` takes `actuals` (metric to observed value); `seed`, `simulated_noise` and `use_simulated_actuals` were removed
 - `ugear run toy` uses the z-score detector
 - The track record shows pending decisions instead of a hit rate when no outcome was observed
+- Docs no longer promise entry-point discovery of external plugins, which was never implemented, and the empty `universal_gear.collectors` entry-point table is removed from `pyproject.toml`
 
 ## [0.2.0] - 2026-02-08
 

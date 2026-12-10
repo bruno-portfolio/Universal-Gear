@@ -206,5 +206,5 @@ Use `--decisions-only` para focar nas saídas, `--all` para ver todas as decisõ
 
 - [architecture.pt-BR.md](architecture.pt-BR.md) -- Design do pipeline e fluxo de dados
 - [contracts.pt-BR.md](contracts.pt-BR.md) -- Referência completa de schemas para todos os tipos de estágio
-- [plugins.pt-BR.md](plugins.pt-BR.md) -- Detalhes internos do sistema de plugins e pontos de entrada
+- [plugins.pt-BR.md](plugins.pt-BR.md) -- Detalhes internos do sistema de plugins e registro
 - [cli.pt-BR.md](cli.pt-BR.md) -- Referência de comandos da CLI

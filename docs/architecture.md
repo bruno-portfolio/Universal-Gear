@@ -44,11 +44,11 @@ The Python package follows PEP 8 underscore convention (`universal_gear`), while
 
 ---
 
-### DA-02: Plugin System -- Strategy Pattern + Entry Points
+### DA-02: Plugin System -- Strategy Pattern + Decorator Registry
 
-Each pipeline stage defines an abstract interface (ABC). Concrete implementations are registerable plugins discovered at runtime.
+Each pipeline stage defines an abstract interface (ABC). Concrete implementations are plugins registered by name.
 
-**Built-in registration** uses a decorator:
+**Registration** uses a decorator, which runs when the module is imported:
 
 ```python
 from universal_gear.core.contracts import CollectionResult
@@ -61,14 +61,7 @@ class MyCollector(BaseCollector):
         ...
 ```
 
-**External registration** uses standard Python entry points:
-
-```toml
-[project.entry-points."universal_gear.collectors"]
-my_collector = "my_package.collectors:MyCollector"
-```
-
-This pattern applies uniformly to all six stage types (`collectors`, `processors`, `analyzers`, `simulators`, `deciders`, `monitors`), giving third-party packages first-class extensibility without modifying Universal Gear itself.
+This pattern applies uniformly to all six stage types, one decorator each (`register_collector`, `register_processor`, `register_analyzer`, `register_model`, `register_action`, `register_monitor`). Discovery of external packages through entry points is not implemented: a third-party plugin registers when its module is imported, and its classes are passed to `Pipeline` directly, without modifying Universal Gear itself.
 
 ---
 
