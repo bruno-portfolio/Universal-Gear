@@ -242,6 +242,34 @@ class TestSeasonalAnomalyDetector:
         assert "above" in result.hypotheses[0].statement.lower()
 
     @pytest.mark.offline
+    async def test_confidence_ranks_deviation_among_earlier_same_phase_deviations(self):
+        prices = [9.0, 19.0, 29.0, 10.0, 20.0, 30.0, 11.0, 21.0, 31.0, 13.0, 20.5, 32.5]
+        states = _make_market_states(len(prices), price_values=prices)
+
+        result = await SeasonalAnomalyDetector(SeasonalAnalyzerConfig(cycle_periods=3)).analyze(
+            _compression_from_states(states)
+        )
+
+        (hypothesis,) = result.hypotheses
+        assert "2.5 std devs above" in hypothesis.statement
+        assert hypothesis.confidence == 0.3333
+        assert "walk-forward p-value 0.67 over 2 earlier scored periods" in hypothesis.rationale
+
+    @pytest.mark.offline
+    async def test_confidence_is_zero_with_exactly_three_cycles(self):
+        prices = [100.0, 130.0, 101.0, 129.0, 99.0, 131.0, 160.0]
+        states = _make_market_states(len(prices), price_values=prices)
+
+        result = await SeasonalAnomalyDetector(SeasonalAnalyzerConfig(cycle_periods=2)).analyze(
+            _compression_from_states(states)
+        )
+
+        (hypothesis,) = result.hypotheses
+        assert "above" in hypothesis.statement
+        assert hypothesis.confidence == 0.0
+        assert "walk-forward p-value 1.00 over 0 earlier scored periods" in hypothesis.rationale
+
+    @pytest.mark.offline
     async def test_value_normal_for_its_phase_is_not_flagged(self):
         cycle = [100.0, 101.0, 99.0, 100.0, 102.0, 98.0, 100.0]
         prices = [p for peak in [298.0, 301.0, 302.0, 300.0] for p in [*cycle, peak]]

@@ -70,6 +70,24 @@ def walk_forward_coverage(values: Sequence[float], k: float) -> tuple[int, int]:
     return sum(abs(d) <= k for d in deviations), len(deviations)
 
 
+def same_phase_deviations(values: Sequence[float], cycle: int, min_cycles: int) -> list[float]:
+    """Score each value as the seasonal analyzer scores the latest one, all phases pooled.
+
+    A value's deviation is its difference from the mean of the values one, two, three... ``cycle``
+    periods before it, in their sample std devs. A value with fewer than ``min_cycles`` such values,
+    or whose same-phase values have no spread, is skipped, as the analyzer skips it.
+    """
+    arr = np.asarray(values, dtype=float)
+    deviations: list[float] = []
+    for i in range(cycle * min_cycles, len(arr)):
+        same_phase = arr[i - cycle :: -cycle]
+        std = float(np.std(same_phase, ddof=1))
+        if std == 0:
+            continue
+        deviations.append((float(arr[i]) - float(np.mean(same_phase))) / std)
+    return deviations
+
+
 def centered_changes(values: Sequence[float], horizon: int) -> list[float]:
     """Relative changes over ``horizon`` periods, minus the mean of those changes.
 

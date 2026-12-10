@@ -17,7 +17,7 @@ from universal_gear.core.contracts import (
 )
 from universal_gear.core.interfaces import BaseAnalyzer
 from universal_gear.core.registry import register_analyzer
-from universal_gear.core.stats import conformal_p_value
+from universal_gear.core.stats import same_phase_deviations, walk_forward_p_value
 
 DEFAULT_CYCLE_PERIODS = 12
 DEFAULT_DEVIATION_THRESHOLD = 2.0
@@ -41,6 +41,12 @@ class SeasonalAnomalyDetector(BaseAnalyzer[SeasonalAnalyzerConfig]):
     The baseline is the values one, two, three... cycles (``cycle_periods``) before the current
     one, so a value normal for its time of year is not flagged; at least
     ``MIN_CYCLES_FOR_BASELINE`` past cycles are needed, otherwise no hypothesis is produced.
+
+    Confidence is one minus the walk-forward p-value: the share of the periods, the latest
+    included, whose deviation from the same phase of the cycles before them was at least as large.
+    Every period with ``MIN_CYCLES_FOR_BASELINE`` earlier cycles is scored, all phases pooled, so
+    ``m`` earlier scored periods cap the confidence at ``m / (m + 1)``, and with exactly
+    ``MIN_CYCLES_FOR_BASELINE`` past cycles there is none and the confidence is 0.
     """
 
     async def analyze(self, compression: CompressionResult) -> HypothesisResult:
@@ -74,7 +80,8 @@ class SeasonalAnomalyDetector(BaseAnalyzer[SeasonalAnalyzerConfig]):
         if deviation < self.config.deviation_threshold:
             return []
 
-        p_value = conformal_p_value(same_phase.tolist(), current)
+        past = same_phase_deviations(values[:-1], cycle, MIN_CYCLES_FOR_BASELINE)
+        p_value = walk_forward_p_value(past, deviation)
 
         direction = "above" if current > mean else "below"
         source_ids = [s.state_id for s in states]
@@ -90,7 +97,7 @@ class SeasonalAnomalyDetector(BaseAnalyzer[SeasonalAnalyzerConfig]):
                     f"(std {std:.2f}) of the same phase in the last {len(same_phase)} cycles "
                     f"of {cycle} periods. Deviation of {deviation:.1f} standard deviations "
                     f"exceeds threshold {self.config.deviation_threshold}; "
-                    f"conformal p-value {p_value:.2f}."
+                    f"walk-forward p-value {p_value:.2f} over {len(past)} earlier scored periods."
                 ),
                 status=HypothesisStatus.PENDING,
                 confidence=round(1.0 - p_value, 4),
