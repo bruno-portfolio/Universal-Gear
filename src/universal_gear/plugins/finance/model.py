@@ -73,6 +73,7 @@ class FinanceScenarioEngine(BaseSimulator[FinanceModelConfig]):
 
     def _build_scenarios(self, source_ids: list[UUID]) -> list[Scenario]:
         scenarios: list[Scenario] = []
+        total_weight = self._total_weight()
 
         for exchange in self.config.exchange_scenarios:
             for selic in self.config.selic_scenarios:
@@ -105,7 +106,7 @@ class FinanceScenarioEngine(BaseSimulator[FinanceModelConfig]):
                             round(exchange * (1 - vol), 4),
                             round(exchange * (1 + vol), 4),
                         ),
-                        probability=self._estimate_probability(exchange, selic),
+                        probability=round(self._weight(exchange, selic) / total_weight, 4),
                         probability_method="inverse_distance_to_baseline",
                         risk_level=self._assess_risk(exchange),
                         sensitivity={
@@ -148,8 +149,8 @@ class FinanceScenarioEngine(BaseSimulator[FinanceModelConfig]):
                 round(exchange * (1 - vol), 4),
                 round(exchange * (1 + vol), 4),
             ),
-            probability=0.5,
-            probability_method="fixed_baseline",
+            probability=round(self._nearest_weight() / self._total_weight(), 4),
+            probability_method="inverse_distance_to_baseline",
             risk_level=RiskLevel.MEDIUM,
             sensitivity={
                 "exchange_rate": 0.6,
@@ -168,8 +169,27 @@ class FinanceScenarioEngine(BaseSimulator[FinanceModelConfig]):
 
         return 1.0 + fx_impact * 0.6 + rate_impact * 0.4
 
-    def _estimate_probability(self, exchange: float, selic: float) -> float:
-        """Estimate probability inversely proportional to distance from baseline."""
+    def _total_weight(self) -> float:
+        return sum(
+            self._weight(exchange, selic)
+            for exchange in self.config.exchange_scenarios
+            for selic in self.config.selic_scenarios
+        )
+
+    def _nearest_weight(self) -> float:
+        """Weight of the grid point closest to the baseline, which may lie off the grid."""
+        return max(
+            self._weight(exchange, selic)
+            for exchange in self.config.exchange_scenarios
+            for selic in self.config.selic_scenarios
+        )
+
+    def _weight(self, exchange: float, selic: float) -> float:
+        """Heuristic weight that falls with the distance to the baseline levels.
+
+        Probabilities are these weights divided by the sum over the scenario grid, so the grid
+        sums to one; the baseline takes the weight of its nearest point.
+        """
         ex_dist = abs(exchange - self.config.baseline_exchange)
         ex_spread = max(self.config.exchange_scenarios) - min(self.config.exchange_scenarios)
 
@@ -180,7 +200,7 @@ class FinanceScenarioEngine(BaseSimulator[FinanceModelConfig]):
         norm_selic = selic_dist / selic_spread if selic_spread else 0.0
 
         avg = (norm_ex + norm_selic) / 2
-        return round(max(0.05, 1.0 - avg), 2)
+        return max(0.05, 1.0 - avg)
 
     def _assess_risk(self, exchange: float) -> RiskLevel:
         """Assess risk based on deviation from baseline exchange rate."""

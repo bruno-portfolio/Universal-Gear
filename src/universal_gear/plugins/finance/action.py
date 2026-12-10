@@ -38,16 +38,22 @@ class FinanceActionEmitter(BaseDecider[FinanceConfig]):
         decisions: list[DecisionObject] = []
 
         upside = self._filter_usd_strengthens(simulation)
+        upside_probability = sum(s.probability for s in upside)
+        if upside_probability >= MIN_PROBABILITY:
+            decisions.extend(
+                self._build_hedge_recommendation(s, simulation.baseline, upside_probability)
+                for s in upside
+            )
+
         downside = self._filter_usd_weakens(simulation)
+        downside_probability = sum(s.probability for s in downside)
+        if downside_probability >= MIN_PROBABILITY:
+            decisions.extend(
+                self._build_exposure_alert(s, simulation.baseline, downside_probability)
+                for s in downside
+            )
 
-        for scenario in upside:
-            decisions.append(self._build_hedge_recommendation(scenario, simulation.baseline))
-
-        for scenario in downside:
-            decisions.append(self._build_exposure_alert(scenario, simulation.baseline))
-
-        cost_warnings = self._build_cost_warnings(simulation)
-        decisions.extend(cost_warnings)
+        decisions.extend(self._build_cost_warnings(simulation))
 
         if not decisions:
             decisions.append(self._build_hold_recommendation(simulation))
@@ -56,14 +62,16 @@ class FinanceActionEmitter(BaseDecider[FinanceConfig]):
         return DecisionResult(decisions=decisions)
 
     def _filter_usd_strengthens(self, simulation: SimulationResult) -> list[Scenario]:
-        """Scenarios where USD strengthens significantly vs baseline."""
+        """Scenarios where USD strengthens significantly vs baseline.
+
+        They act together when their probabilities sum to the minimum; so do the other filters.
+        """
         baseline_rate = self._baseline_exchange(simulation.baseline)
         return [
             s
             for s in simulation.scenarios
             if (
-                s.name != "baseline (status quo)"
-                and s.probability >= MIN_PROBABILITY
+                not self._is_baseline(s, simulation)
                 and self._scenario_exchange(s)
                 > baseline_rate * (1 + EXCHANGE_ALERT_THRESHOLD_PCT / 100)
             )
@@ -76,8 +84,7 @@ class FinanceActionEmitter(BaseDecider[FinanceConfig]):
             s
             for s in simulation.scenarios
             if (
-                s.name != "baseline (status quo)"
-                and s.probability >= MIN_PROBABILITY
+                not self._is_baseline(s, simulation)
                 and RISK_RANK.get(s.risk_level, 0) >= RISK_RANK[RiskLevel.MEDIUM]
                 and self._scenario_exchange(s)
                 < baseline_rate * (1 - EXCHANGE_ALERT_THRESHOLD_PCT / 100)
@@ -85,7 +92,7 @@ class FinanceActionEmitter(BaseDecider[FinanceConfig]):
         ]
 
     def _build_hedge_recommendation(
-        self, scenario: Scenario, baseline: Scenario | None
+        self, scenario: Scenario, baseline: Scenario | None, move_probability: float
     ) -> DecisionObject:
         rate = self._scenario_exchange(scenario)
         base = self._baseline_exchange(baseline)
@@ -98,7 +105,9 @@ class FinanceActionEmitter(BaseDecider[FinanceConfig]):
                 f"USD/BRL projected at {rate:.4f} "
                 f"({spread:+.1f}% vs baseline). "
                 f"Consider FX hedging to protect BRL-denominated costs "
-                f"against USD appreciation."
+                f"against USD appreciation. "
+                f"Scenario probability {scenario.probability:.0%}; "
+                f"USD appreciation scenarios together {move_probability:.0%}."
             ),
             conditions=[
                 Condition(
@@ -110,7 +119,7 @@ class FinanceActionEmitter(BaseDecider[FinanceConfig]):
                 ),
             ],
             drivers=self._build_drivers(scenario),
-            confidence=scenario.probability,
+            confidence=round(min(move_probability, 1.0), 4),
             risk_level=scenario.risk_level,
             cost_of_error=CostOfError(
                 false_positive=("Unnecessary hedging cost (option premium or forward spread)"),
@@ -122,7 +131,7 @@ class FinanceActionEmitter(BaseDecider[FinanceConfig]):
         )
 
     def _build_exposure_alert(
-        self, scenario: Scenario, baseline: Scenario | None
+        self, scenario: Scenario, baseline: Scenario | None, move_probability: float
     ) -> DecisionObject:
         rate = self._scenario_exchange(scenario)
         base = self._baseline_exchange(baseline)
@@ -134,7 +143,9 @@ class FinanceActionEmitter(BaseDecider[FinanceConfig]):
             recommendation=(
                 f"USD/BRL may drop to {rate:.4f} "
                 f"({spread:+.1f}% vs baseline). "
-                f"Review USD-denominated receivables and export pricing."
+                f"Review USD-denominated receivables and export pricing. "
+                f"Scenario probability {scenario.probability:.0%}; "
+                f"USD depreciation scenarios together {move_probability:.0%}."
             ),
             conditions=[
                 Condition(
@@ -146,7 +157,7 @@ class FinanceActionEmitter(BaseDecider[FinanceConfig]):
                 ),
             ],
             drivers=self._build_drivers(scenario),
-            confidence=scenario.probability,
+            confidence=round(min(move_probability, 1.0), 4),
             risk_level=scenario.risk_level,
             cost_of_error=CostOfError(
                 false_positive="Premature adjustment to export pricing",
@@ -158,53 +169,68 @@ class FinanceActionEmitter(BaseDecider[FinanceConfig]):
         )
 
     def _build_cost_warnings(self, simulation: SimulationResult) -> list[DecisionObject]:
-        """Emit cost impact warnings for high-risk scenarios."""
-        warnings: list[DecisionObject] = []
+        """Emit cost impact warnings for high-risk scenarios.
+
+        Scenarios that raise costs and scenarios that lower them form separate groups, each acting
+        only when its probabilities sum to the minimum, with that sum as confidence.
+        """
+        rising: list[tuple[Scenario, float]] = []
+        falling: list[tuple[Scenario, float]] = []
         for scenario in simulation.scenarios:
             if (
-                scenario.name == "baseline (status quo)"
+                self._is_baseline(scenario, simulation)
                 or RISK_RANK.get(scenario.risk_level, 0) < RISK_RANK[RiskLevel.HIGH]
             ):
                 continue
+            impact_pct = (scenario.projected_outcome.get("cost_index", 1.0) - 1.0) * 100
+            if abs(impact_pct) >= EXCHANGE_ALERT_THRESHOLD_PCT:
+                (rising if impact_pct > 0 else falling).append((scenario, impact_pct))
 
-            cost_index = scenario.projected_outcome.get("cost_index", 1.0)
-            impact_pct = (cost_index - 1.0) * 100
-
-            if abs(impact_pct) < EXCHANGE_ALERT_THRESHOLD_PCT:
+        warnings: list[DecisionObject] = []
+        for group in (rising, falling):
+            move_probability = sum(s.probability for s, _ in group)
+            if move_probability < MIN_PROBABILITY:
                 continue
-
-            warnings.append(
-                DecisionObject(
-                    decision_type=DecisionType.TRIGGER,
-                    title=f"Cost impact warning: {scenario.name}",
-                    recommendation=(
-                        f"Composite cost index at {cost_index:.4f} "
-                        f"({impact_pct:+.1f}% vs baseline). "
-                        f"Review import budgets and supplier contracts."
-                    ),
-                    conditions=[
-                        Condition(
-                            description="Cost index deviation exceeds threshold",
-                            metric="cost_index_deviation_pct",
-                            operator="gt" if impact_pct > 0 else "lt",
-                            threshold=EXCHANGE_ALERT_THRESHOLD_PCT,
-                            window=f"{EXPIRY_DAYS} days",
-                        ),
-                    ],
-                    drivers=self._build_drivers(scenario),
-                    confidence=scenario.probability,
-                    risk_level=scenario.risk_level,
-                    cost_of_error=CostOfError(
-                        false_positive="Budget revision unnecessary",
-                        false_negative=(f"Budget overrun of ~{abs(impact_pct):.1f}%"),
-                        estimated_magnitude=(f"{abs(impact_pct):.1f}% of import costs"),
-                    ),
-                    expires_at=(datetime.now(UTC) + timedelta(days=EXPIRY_DAYS)),
-                    source_scenarios=[scenario.scenario_id],
-                )
+            warnings.extend(
+                self._build_cost_warning(scenario, impact_pct, move_probability)
+                for scenario, impact_pct in group
             )
-
         return warnings
+
+    def _build_cost_warning(
+        self, scenario: Scenario, impact_pct: float, move_probability: float
+    ) -> DecisionObject:
+        cost_index = scenario.projected_outcome.get("cost_index", 1.0)
+        return DecisionObject(
+            decision_type=DecisionType.TRIGGER,
+            title=f"Cost impact warning: {scenario.name}",
+            recommendation=(
+                f"Composite cost index at {cost_index:.4f} "
+                f"({impact_pct:+.1f}% vs baseline). "
+                f"Review import budgets and supplier contracts. "
+                f"Scenario probability {scenario.probability:.0%}; "
+                f"scenarios moving costs this way together {move_probability:.0%}."
+            ),
+            conditions=[
+                Condition(
+                    description="Cost index deviation exceeds threshold",
+                    metric="cost_index_deviation_pct",
+                    operator="gt" if impact_pct > 0 else "lt",
+                    threshold=EXCHANGE_ALERT_THRESHOLD_PCT,
+                    window=f"{EXPIRY_DAYS} days",
+                ),
+            ],
+            drivers=self._build_drivers(scenario),
+            confidence=round(min(move_probability, 1.0), 4),
+            risk_level=scenario.risk_level,
+            cost_of_error=CostOfError(
+                false_positive="Budget revision unnecessary",
+                false_negative=(f"Budget overrun of ~{abs(impact_pct):.1f}%"),
+                estimated_magnitude=(f"{abs(impact_pct):.1f}% of import costs"),
+            ),
+            expires_at=(datetime.now(UTC) + timedelta(days=EXPIRY_DAYS)),
+            source_scenarios=[scenario.scenario_id],
+        )
 
     def _build_hold_recommendation(self, simulation: SimulationResult) -> DecisionObject:
         return DecisionObject(
@@ -251,6 +277,10 @@ class FinanceActionEmitter(BaseDecider[FinanceConfig]):
             )
             for a in scenario.assumptions
         ]
+
+    def _is_baseline(self, scenario: Scenario, simulation: SimulationResult) -> bool:
+        baseline = simulation.baseline
+        return baseline is not None and scenario.scenario_id == baseline.scenario_id
 
     def _scenario_exchange(self, scenario: Scenario) -> float:
         return scenario.projected_outcome.get("exchange_rate", 0.0)

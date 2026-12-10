@@ -236,6 +236,16 @@ class TestAgroScenarioEngine:
         assert result.baseline.name == "baseline (status quo)"
 
     @pytest.mark.offline
+    async def test_baseline_off_a_small_grid_keeps_a_valid_probability(self):
+        engine = self._make_engine(
+            exchange_rates=[5.0, 6.0], harvest_multipliers=[1.3, 1.6], export_premium_pct=[0.0]
+        )
+        result = await engine.simulate(_make_hypothesis_result(1))
+
+        grid = [s for s in result.scenarios if s.scenario_id != result.baseline.scenario_id]
+        assert result.baseline.probability == max(s.probability for s in grid)
+
+    @pytest.mark.offline
     async def test_baseline_uses_median_values(self):
         engine = self._make_engine()
         hr = _make_hypothesis_result(1)
@@ -396,6 +406,37 @@ class TestAgroActionEmitter:
         dec = result.decisions[0]
         assert dec.decision_type == DecisionType.REPORT
         assert "No actionable signal" in dec.title
+
+    @pytest.mark.offline
+    async def test_unlikely_scenarios_act_together_when_their_sum_is_likely(self):
+        emitter = self._make_emitter()
+        sim = self._make_simulation(
+            baseline_price=100.0,
+            scenario_prices=[
+                ("down-a", 88.0, 0.12, RiskLevel.HIGH),
+                ("down-b", 90.0, 0.1, RiskLevel.HIGH),
+                ("down-c", 92.0, 0.1, RiskLevel.MEDIUM),
+                ("flat", 100.0, 0.68, RiskLevel.LOW),
+            ],
+        )
+
+        result = await emitter.decide(sim)
+        assert [d.decision_type for d in result.decisions] == [DecisionType.ALERT] * 3
+        assert all(d.confidence == pytest.approx(0.32) for d in result.decisions)
+
+    @pytest.mark.offline
+    async def test_unlikely_move_does_not_act(self):
+        emitter = self._make_emitter()
+        sim = self._make_simulation(
+            baseline_price=100.0,
+            scenario_prices=[
+                ("down", 88.0, 0.2, RiskLevel.HIGH),
+                ("flat", 100.0, 0.8, RiskLevel.LOW),
+            ],
+        )
+
+        result = await emitter.decide(sim)
+        assert [d.decision_type for d in result.decisions] == [DecisionType.REPORT]
 
     @pytest.mark.offline
     def test_margin_alert_threshold_constant(self):
@@ -580,12 +621,16 @@ class TestAgroCoherenceImprovements:
 
         result = await engine.simulate(hr)
 
-        for scenario in result.scenarios:
-            assert scenario.probability_method in (
-                "inverse_distance_to_baseline",
-                "fixed_baseline",
-            )
-        assert result.baseline.probability_method == "fixed_baseline"
+        assert {s.probability_method for s in result.scenarios} == {"inverse_distance_to_baseline"}
+
+    @pytest.mark.offline
+    async def test_scenario_probabilities_sum_to_one(self):
+        engine = AgroScenarioEngine(config=AgroModelConfig())
+        result = await engine.simulate(_make_hypothesis_result(1))
+
+        grid = [s for s in result.scenarios if s.scenario_id != result.baseline.scenario_id]
+        assert sum(s.probability for s in grid) == pytest.approx(1.0, abs=1e-3)
+        assert max(s.probability for s in grid) <= result.baseline.probability
 
     @pytest.mark.offline
     async def test_decisions_have_priority_and_sorted(self):

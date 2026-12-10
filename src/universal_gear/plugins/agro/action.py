@@ -38,13 +38,20 @@ class AgroActionEmitter(BaseDecider[AgroConfig]):
         decisions: list[DecisionObject] = []
 
         upside_scenarios = self._filter_upside(simulation)
+        upside_probability = sum(s.probability for s in upside_scenarios)
+        if upside_probability >= MIN_PROBABILITY:
+            decisions.extend(
+                self._build_opportunity_alert(s, simulation.baseline, upside_probability)
+                for s in upside_scenarios
+            )
+
         downside_scenarios = self._filter_downside(simulation)
-
-        for scenario in upside_scenarios:
-            decisions.append(self._build_opportunity_alert(scenario, simulation.baseline))
-
-        for scenario in downside_scenarios:
-            decisions.append(self._build_risk_alert(scenario, simulation.baseline))
+        downside_probability = sum(s.probability for s in downside_scenarios)
+        if downside_probability >= MIN_PROBABILITY:
+            decisions.extend(
+                self._build_risk_alert(s, simulation.baseline, downside_probability)
+                for s in downside_scenarios
+            )
 
         if not decisions:
             decisions.append(self._build_hold_recommendation(simulation))
@@ -53,26 +60,26 @@ class AgroActionEmitter(BaseDecider[AgroConfig]):
         return DecisionResult(decisions=decisions)
 
     def _filter_upside(self, simulation: SimulationResult) -> list[Scenario]:
+        """Scenarios above the margin, acting together if their probabilities reach the minimum."""
         baseline_price = self._baseline_price(simulation.baseline)
         return [
             s
             for s in simulation.scenarios
             if (
-                s.name != "baseline (status quo)"
-                and s.probability >= MIN_PROBABILITY
+                not self._is_baseline(s, simulation)
                 and self._scenario_price(s)
                 > baseline_price * (1 + MARGIN_ALERT_THRESHOLD_PCT / 100)
             )
         ]
 
     def _filter_downside(self, simulation: SimulationResult) -> list[Scenario]:
+        """Risky scenarios below the margin; they act together like the upside ones."""
         baseline_price = self._baseline_price(simulation.baseline)
         return [
             s
             for s in simulation.scenarios
             if (
-                s.name != "baseline (status quo)"
-                and s.probability >= MIN_PROBABILITY
+                not self._is_baseline(s, simulation)
                 and RISK_RANK.get(s.risk_level, 0) >= RISK_RANK[RiskLevel.MEDIUM]
                 and self._scenario_price(s)
                 < baseline_price * (1 - MARGIN_ALERT_THRESHOLD_PCT / 100)
@@ -80,7 +87,7 @@ class AgroActionEmitter(BaseDecider[AgroConfig]):
         ]
 
     def _build_opportunity_alert(
-        self, scenario: Scenario, baseline: Scenario | None
+        self, scenario: Scenario, baseline: Scenario | None, move_probability: float
     ) -> DecisionObject:
         price = self._scenario_price(scenario)
         base = self._baseline_price(baseline)
@@ -92,7 +99,9 @@ class AgroActionEmitter(BaseDecider[AgroConfig]):
             recommendation=(
                 f"Scenario projects price at {price:.2f} BRL "
                 f"({spread:+.1f}% vs baseline). "
-                f"Consider forward selling or price fixation for {self.config.commodity}."
+                f"Consider forward selling or price fixation for {self.config.commodity}. "
+                f"Scenario probability {scenario.probability:.0%}; "
+                f"upside scenarios together {move_probability:.0%}."
             ),
             conditions=[
                 Condition(
@@ -104,7 +113,7 @@ class AgroActionEmitter(BaseDecider[AgroConfig]):
                 ),
             ],
             drivers=self._build_drivers(scenario),
-            confidence=scenario.probability,
+            confidence=round(min(move_probability, 1.0), 4),
             risk_level=scenario.risk_level,
             cost_of_error=CostOfError(
                 false_positive="Premature price fixation locks in suboptimal price",
@@ -115,7 +124,9 @@ class AgroActionEmitter(BaseDecider[AgroConfig]):
             source_scenarios=[scenario.scenario_id],
         )
 
-    def _build_risk_alert(self, scenario: Scenario, baseline: Scenario | None) -> DecisionObject:
+    def _build_risk_alert(
+        self, scenario: Scenario, baseline: Scenario | None, move_probability: float
+    ) -> DecisionObject:
         price = self._scenario_price(scenario)
         base = self._baseline_price(baseline)
         spread = (price - base) / base * 100 if base else 0.0
@@ -126,7 +137,9 @@ class AgroActionEmitter(BaseDecider[AgroConfig]):
             recommendation=(
                 f"Scenario projects price drop to {price:.2f} BRL "
                 f"({spread:+.1f}% vs baseline). "
-                f"Consider hedging exposure to {self.config.commodity}."
+                f"Consider hedging exposure to {self.config.commodity}. "
+                f"Scenario probability {scenario.probability:.0%}; "
+                f"downside scenarios together {move_probability:.0%}."
             ),
             conditions=[
                 Condition(
@@ -138,7 +151,7 @@ class AgroActionEmitter(BaseDecider[AgroConfig]):
                 ),
             ],
             drivers=self._build_drivers(scenario),
-            confidence=scenario.probability,
+            confidence=round(min(move_probability, 1.0), 4),
             risk_level=scenario.risk_level,
             cost_of_error=CostOfError(
                 false_positive="Unnecessary hedging cost",
@@ -191,6 +204,10 @@ class AgroActionEmitter(BaseDecider[AgroConfig]):
             )
             for a in scenario.assumptions
         ]
+
+    def _is_baseline(self, scenario: Scenario, simulation: SimulationResult) -> bool:
+        baseline = simulation.baseline
+        return baseline is not None and scenario.scenario_id == baseline.scenario_id
 
     def _scenario_price(self, scenario: Scenario) -> float:
         return scenario.projected_outcome.get(

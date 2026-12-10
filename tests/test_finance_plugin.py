@@ -426,6 +426,23 @@ class TestFinanceActionEmitter:
         assert "No actionable" in dec.title
 
     @pytest.mark.offline
+    async def test_unlikely_scenarios_act_together_when_their_sum_is_likely(self):
+        emitter = self._make_emitter()
+        sim = self._make_simulation(
+            baseline_rate=5.75,
+            scenario_rates=[
+                ("down-a", 5.0, 0.15, RiskLevel.HIGH),
+                ("down-b", 5.2, 0.15, RiskLevel.MEDIUM),
+                ("flat", 5.75, 0.7, RiskLevel.LOW),
+            ],
+        )
+
+        result = await emitter.decide(sim)
+        alerts = [d for d in result.decisions if d.decision_type == DecisionType.ALERT]
+        assert len(alerts) == 2
+        assert all(d.confidence == pytest.approx(0.3) for d in alerts)
+
+    @pytest.mark.offline
     def test_exchange_alert_threshold_constant(self):
         assert EXCHANGE_ALERT_THRESHOLD_PCT == 5.0
 
@@ -620,12 +637,24 @@ class TestFinanceCoherenceImprovements:
 
         result = await engine.simulate(hr)
 
-        for scenario in result.scenarios:
-            assert scenario.probability_method in (
-                "inverse_distance_to_baseline",
-                "fixed_baseline",
-            )
-        assert result.baseline.probability_method == "fixed_baseline"
+        assert {s.probability_method for s in result.scenarios} == {"inverse_distance_to_baseline"}
+
+    @pytest.mark.offline
+    async def test_scenario_probabilities_sum_to_one(self):
+        engine = FinanceScenarioEngine(config=FinanceModelConfig())
+        result = await engine.simulate(_make_hypothesis_result(1))
+
+        grid = [s for s in result.scenarios if s.scenario_id != result.baseline.scenario_id]
+        assert sum(s.probability for s in grid) == pytest.approx(1.0, abs=1e-3)
+        assert max(s.probability for s in grid) <= result.baseline.probability
+
+    @pytest.mark.offline
+    async def test_baseline_far_from_the_grid_keeps_a_valid_probability(self):
+        engine = FinanceScenarioEngine(config=FinanceModelConfig(baseline_selic=0.05))
+        result = await engine.simulate(_make_hypothesis_result(1))
+
+        grid = [s for s in result.scenarios if s.scenario_id != result.baseline.scenario_id]
+        assert result.baseline.probability == max(s.probability for s in grid)
 
     @pytest.mark.offline
     async def test_decisions_have_priority_and_sorted(self):

@@ -277,12 +277,25 @@ class TestConditionalScenarioEngine:
         assert len(result.scenarios) == expected_cartesian + 1
 
     @pytest.mark.offline
-    async def test_baseline_probability_is_half(self, hypothesis_result):
+    async def test_probabilities_of_the_product_sum_to_one(self, hypothesis_result):
         engine = ConditionalScenarioEngine(ConditionalModelConfig())
         result = await engine.simulate(hypothesis_result)
 
         assert result.baseline is not None
-        assert result.baseline.probability == 0.5
+        product = [s for s in result.scenarios if s is not result.baseline]
+        assert sum(s.probability for s in product) == pytest.approx(1.0, abs=1e-3)
+        assert result.baseline.probability == max(s.probability for s in product)
+
+    @pytest.mark.offline
+    async def test_baseline_off_the_grid_takes_its_nearest_point(self, hypothesis_result):
+        config = ConditionalModelConfig(
+            variables={"exchange_rate": [4.8, 5.2, 5.6, 6.0], "demand_index": [0.8, 1.0, 1.2]}
+        )
+        result = await ConditionalScenarioEngine(config).simulate(hypothesis_result)
+
+        assert result.baseline is not None
+        product = [s for s in result.scenarios if s is not result.baseline]
+        assert result.baseline.probability == max(s.probability for s in product)
 
     @pytest.mark.offline
     async def test_at_least_two_scenarios(self, hypothesis_result):
@@ -384,6 +397,70 @@ class TestConditionalAlertEmitter:
         assert len(result.decisions) == 1
         assert result.decisions[0].decision_type == DecisionType.REPORT
         assert "no actionable" in result.decisions[0].title.lower()
+
+    @pytest.mark.offline
+    async def test_scenarios_moving_the_same_way_act_on_their_summed_probability(self):
+        from universal_gear.core.contracts import Assumption, Scenario
+
+        def scenario(name: str, price: float, probability: float, risk: RiskLevel) -> Scenario:
+            return Scenario(
+                name=name,
+                description=name,
+                assumptions=[Assumption(variable="x", assumed_value=1.0, justification="test")],
+                projected_outcome={"price": price},
+                confidence_interval=(price * 0.9, price * 1.1),
+                probability=probability,
+                risk_level=risk,
+                source_hypotheses=[uuid4()],
+            )
+
+        base = scenario("baseline (status quo)", 100.0, 0.4, RiskLevel.LOW)
+        sim = SimulationResult(
+            scenarios=[
+                base,
+                scenario("drop a", 80.0, 0.2, RiskLevel.HIGH),
+                scenario("drop b", 85.0, 0.15, RiskLevel.MEDIUM),
+                scenario("rise", 120.0, 0.25, RiskLevel.MEDIUM),
+            ],
+            baseline=base,
+        )
+
+        result = await ConditionalAlertEmitter(AlertConfig()).decide(sim)
+        assert [d.title for d in result.decisions] == [
+            "Downside alert: drop a",
+            "Downside alert: drop b",
+        ]
+        assert [d.confidence for d in result.decisions] == pytest.approx([0.2, 0.35])
+
+    @pytest.mark.offline
+    async def test_risky_scenarios_act_without_a_baseline(self):
+        from universal_gear.core.contracts import Assumption, Scenario
+
+        def scenario(name: str, price: float, probability: float, risk: RiskLevel) -> Scenario:
+            return Scenario(
+                name=name,
+                description=name,
+                assumptions=[Assumption(variable="x", assumed_value=1.0, justification="test")],
+                projected_outcome={"price": price},
+                confidence_interval=(price * 0.9, price * 1.1),
+                probability=probability,
+                risk_level=risk,
+                source_hypotheses=[uuid4()],
+            )
+
+        sim = SimulationResult(
+            scenarios=[
+                scenario("crash", 60.0, 0.4, RiskLevel.CRITICAL),
+                scenario("boom", 150.0, 0.3, RiskLevel.CRITICAL),
+                scenario("calm", 100.0, 0.3, RiskLevel.LOW),
+            ]
+        )
+
+        result = await ConditionalAlertEmitter(AlertConfig()).decide(sim)
+
+        assert [d.title for d in result.decisions] == ["Risk alert: crash", "Risk alert: boom"]
+        assert [d.confidence for d in result.decisions] == pytest.approx([0.7, 0.7])
+        assert all(d.conditions == [] for d in result.decisions)
 
     @pytest.mark.offline
     async def test_decision_from_full_pipeline(self):

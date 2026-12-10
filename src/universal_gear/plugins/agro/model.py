@@ -76,6 +76,7 @@ class AgroScenarioEngine(BaseSimulator[AgroModelConfig]):
         )
 
         scenarios: list[Scenario] = []
+        total_weight = self._total_weight()
         for exchange, harvest, premium in combos:
             price = self._project_price(exchange, harvest, premium)
             vol = self.config.volatility
@@ -118,7 +119,7 @@ class AgroScenarioEngine(BaseSimulator[AgroModelConfig]):
                         round(price * (1 - vol), 2),
                         round(price * (1 + vol), 2),
                     ),
-                    probability=self._estimate_probability(exchange, harvest),
+                    probability=round(self._weight(exchange, harvest) / total_weight, 4),
                     probability_method="inverse_distance_to_baseline",
                     risk_level=self._assess_risk(price),
                     sensitivity={
@@ -172,8 +173,8 @@ class AgroScenarioEngine(BaseSimulator[AgroModelConfig]):
                 round(price * (1 - vol), 2),
                 round(price * (1 + vol), 2),
             ),
-            probability=0.5,
-            probability_method="fixed_baseline",
+            probability=round(self._nearest_weight() / self._total_weight(), 4),
+            probability_method="inverse_distance_to_baseline",
             risk_level=RiskLevel.MEDIUM,
             sensitivity={
                 "exchange_rate": 0.5,
@@ -190,16 +191,38 @@ class AgroScenarioEngine(BaseSimulator[AgroModelConfig]):
         premium_effect = premium / 100
         return base * (1 + exchange_effect + harvest_effect + premium_effect)
 
-    def _estimate_probability(self, exchange: float, harvest: float) -> float:
+    def _total_weight(self) -> float:
+        combos = itertools.product(
+            self.config.exchange_rates,
+            self.config.harvest_multipliers,
+            self.config.export_premium_pct,
+        )
+        return sum(self._weight(exchange, harvest) for exchange, harvest, _ in combos)
+
+    def _nearest_weight(self) -> float:
+        """Weight of the grid point closest to the baseline, which may lie off the grid."""
+        return max(
+            self._weight(exchange, harvest)
+            for exchange in self.config.exchange_rates
+            for harvest in self.config.harvest_multipliers
+        )
+
+    def _weight(self, exchange: float, harvest: float) -> float:
+        """Heuristic weight falling with the distance to the median exchange and a normal harvest.
+
+        Probabilities are these weights divided by the sum over all combinations, so the
+        combinations sum to one; the baseline takes the weight of its nearest point.
+        """
         exchange_dist = abs(exchange - float(np.median(self.config.exchange_rates)))
         exchange_spread = max(self.config.exchange_rates) - min(self.config.exchange_rates)
-        harvest_dist = abs(harvest - 1.0)
+        harvest_dist = abs(harvest - HARVEST_NEUTRAL)
+        harvest_spread = max(self.config.harvest_multipliers) - min(self.config.harvest_multipliers)
 
         norm_ex = exchange_dist / exchange_spread if exchange_spread else 0.0
-        norm_hv = harvest_dist / 0.3
+        norm_hv = harvest_dist / harvest_spread if harvest_spread else 0.0
 
         avg = (norm_ex + norm_hv) / 2
-        return round(max(0.05, 1.0 - avg), 2)
+        return max(0.05, 1.0 - avg)
 
     def _assess_risk(self, price: float) -> RiskLevel:
         deviation = abs(price - self.config.base_price_brl) / self.config.base_price_brl

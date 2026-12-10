@@ -63,6 +63,7 @@ class ConditionalScenarioEngine(BaseSimulator[ConditionalModelConfig]):
 
         scenarios: list[Scenario] = []
         combinations = list(itertools.product(*var_values))
+        total_weight = self._total_weight()
 
         for combo in combinations:
             assumptions = [
@@ -79,7 +80,7 @@ class ConditionalScenarioEngine(BaseSimulator[ConditionalModelConfig]):
             ci_lower = projected_price * (1 - vol)
             ci_upper = projected_price * (1 + vol)
 
-            probability = self._estimate_probability(dict(zip(var_names, combo, strict=True)))
+            weight = self._weight(dict(zip(var_names, combo, strict=True)))
             risk = self._assess_risk(projected_price)
 
             name_parts = [f"{n}={v}" for n, v in zip(var_names, combo, strict=True)]
@@ -92,7 +93,8 @@ class ConditionalScenarioEngine(BaseSimulator[ConditionalModelConfig]):
                     assumptions=assumptions,
                     projected_outcome={"price": round(projected_price, 2)},
                     confidence_interval=(round(ci_lower, 2), round(ci_upper, 2)),
-                    probability=probability,
+                    probability=round(weight / total_weight, 4),
+                    probability_method="inverse_distance_to_baseline",
                     risk_level=risk,
                     sensitivity=dict(self.config.sensitivity_weights),
                     source_hypotheses=source_ids,
@@ -125,7 +127,8 @@ class ConditionalScenarioEngine(BaseSimulator[ConditionalModelConfig]):
                 round(projected_price * (1 - vol), 2),
                 round(projected_price * (1 + vol), 2),
             ),
-            probability=0.5,
+            probability=round(self._nearest_weight() / self._total_weight(), 4),
+            probability_method="inverse_distance_to_baseline",
             risk_level=RiskLevel.MEDIUM,
             sensitivity=dict(self.config.sensitivity_weights),
             source_hypotheses=source_ids,
@@ -138,8 +141,23 @@ class ConditionalScenarioEngine(BaseSimulator[ConditionalModelConfig]):
             price += weight * (value - 1.0) * self.config.base_price
         return price
 
-    def _estimate_probability(self, variable_values: dict[str, float]) -> float:
-        """Rough heuristic: values closer to median get higher probability."""
+    def _total_weight(self) -> float:
+        names = sorted(self.config.variables)
+        combinations = itertools.product(*(self.config.variables[name] for name in names))
+        return sum(self._weight(dict(zip(names, combo, strict=True))) for combo in combinations)
+
+    def _nearest_weight(self) -> float:
+        """Weight of the grid point closest to the baseline, off the grid for even-length lists."""
+        names = sorted(self.config.variables)
+        combinations = itertools.product(*(self.config.variables[name] for name in names))
+        return max(self._weight(dict(zip(names, combo, strict=True))) for combo in combinations)
+
+    def _weight(self, variable_values: dict[str, float]) -> float:
+        """Rough heuristic: values closer to the median weigh more.
+
+        Probabilities are these weights divided by the sum over the cartesian product, so the
+        scenarios of the product sum to one; the baseline takes the weight of its nearest point.
+        """
         distances: list[float] = []
         for name, value in variable_values.items():
             all_values = self.config.variables.get(name, [value])
@@ -148,7 +166,7 @@ class ConditionalScenarioEngine(BaseSimulator[ConditionalModelConfig]):
             distances.append(abs(value - median) / spread if spread else 0.0)
 
         avg_distance = float(np.mean(distances)) if distances else 0.0
-        return round(max(0.1, 1.0 - avg_distance), 2)
+        return max(0.1, 1.0 - avg_distance)
 
     def _assess_risk(self, projected_price: float) -> RiskLevel:
         deviation = abs(projected_price - self.config.base_price) / self.config.base_price
