@@ -424,10 +424,11 @@ def _xlsx_dashboard(wb: Any, result: PipelineResult) -> None:
             hit_rate = f"{hits / len(all_pvr):.0%}"
             total_err = sum(abs(p.error_pct) for p in all_pvr)
             mean_error = f"{total_err / len(all_pvr):.1f}%"
-        degradations = sum(
-            len(sc.source_degradations)
+        degradations = len({
+            deg.source_id
             for sc in result.feedback.scorecards
-        )
+            for deg in sc.source_degradations
+        })
 
     status = (
         "SUCCESS" if result.success

@@ -38,6 +38,7 @@ from universal_gear.core.contracts import (  # noqa: E402
     Scorecard,
     SignalValue,
     SimulationResult,
+    SourceDegradation,
     SourceMeta,
     SourceType,
     ValidationCriterion,
@@ -277,3 +278,24 @@ class TestExportXlsx:
 
         assert metrics_dict["Hit rate"] == "N/A"
         assert metrics_dict["Erro medio"] == "N/A"
+
+    def test_dashboard_counts_each_degraded_source_once(self, tmp_path: Path):
+        result = _make_result()
+        degradation = SourceDegradation(
+            source_id="bcb-ptax", previous_reliability=1.0,
+            current_reliability=0.3, reason="BCB PTAX drift check failed",
+        )
+        result.feedback = FeedbackResult(
+            scorecards=[
+                Scorecard(
+                    decision_id=dec.decision_id, predictions_vs_reality=[],
+                    decision_outcome="pending", source_degradations=[degradation],
+                )
+                for dec in result.decision.decisions
+            ],
+            sources_updated=1, thresholds_adjusted=0,
+        )
+        path = export_xlsx(result, tmp_path / "degradations.xlsx")
+        ws = load_workbook(str(path))[SHEET_NAMES[6]]
+        metrics_dict = {row[0]: row[1] for row in ws.iter_rows(min_row=3, values_only=True)}
+        assert metrics_dict["Degradacoes de fonte"] == 1

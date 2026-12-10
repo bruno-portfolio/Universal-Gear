@@ -376,7 +376,9 @@ def render_track_record(
 
     metrics = sc_summary(feedback)
 
-    source_degradations = sum(len(s.source_degradations) for s in feedback.scorecards)
+    source_degradations = len(
+        {d.source_id for s in feedback.scorecards for d in s.source_degradations}
+    )
 
     table = Table(show_header=False, show_edge=False, pad_edge=False, box=None)
     table.add_column("Metric", min_width=16)

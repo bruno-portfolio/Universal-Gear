@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from io import StringIO
 from uuid import uuid4
 
 import httpx
 import pytest
+from rich.console import Console
 
+from universal_gear.cli.panels import render_track_record
 from universal_gear.core.contracts import (
     Assumption,
     CompressionResult,
@@ -15,6 +18,7 @@ from universal_gear.core.contracts import (
     CostOfError,
     DecisionDriver,
     DecisionObject,
+    DecisionResult,
     DecisionType,
     Granularity,
     Hypothesis,
@@ -25,6 +29,7 @@ from universal_gear.core.contracts import (
     Scenario,
     SignalValue,
     SimulationResult,
+    SourceDegradation,
     ValidationCriterion,
 )
 from universal_gear.core.pipeline import Pipeline
@@ -625,11 +630,36 @@ class TestFinanceMonitor:
         monitor = self._make_monitor()
         dec = self._make_decision_object()
 
-        scorecard = monitor._evaluate_decision(dec)
+        scorecard = monitor._evaluate_decision(dec, [])
 
         assert scorecard.decision_id == dec.decision_id
         assert scorecard.decision_outcome == "pending"
         assert scorecard.predictions_vs_reality == []
+
+    @pytest.mark.offline
+    async def test_finance_monitor_drift_reaches_scorecards(self, monkeypatch):
+        degradation = SourceDegradation(
+            source_id="bcb-ptax",
+            previous_reliability=1.0,
+            current_reliability=0.3,
+            reason="BCB PTAX drift check failed: timeout",
+        )
+        monitor = self._make_monitor()
+
+        async def _one_degradation() -> list[SourceDegradation]:
+            return [degradation]
+
+        monkeypatch.setattr(monitor, "_check_source_drift", _one_degradation)
+        decisions = DecisionResult(decisions=[self._make_decision_object() for _ in range(3)])
+
+        feedback = await monitor.evaluate(decisions)
+
+        assert [sc.source_degradations for sc in feedback.scorecards] == [[degradation]] * 3
+        assert feedback.sources_updated == 1
+        buf = StringIO()
+        render_track_record(feedback, Console(file=buf, width=120))
+        assert "Source Issues" in buf.getvalue()
+        assert "1 degradations" in buf.getvalue()
 
 
 # ---------------------------------------------------------------------------
@@ -810,7 +840,7 @@ class TestFinanceCoherenceImprovements:
             source_scenarios=[uuid4()],
         )
 
-        sc = monitor._evaluate_decision(dec)
+        sc = monitor._evaluate_decision(dec, [])
         assert monitor._compute_accuracy_trend([sc]) == []
 
 

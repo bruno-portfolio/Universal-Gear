@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Normal-range hypotheses of `agro` and `finance` report as confidence the walk-forward coverage of their own criterion instead of a fixed 0.8, or 0.5 when there are too few states to measure it
 - `DistributionSpec` defaults to a neutral multiplier of `base_price` (mean 1.0, std 0.1), since Monte Carlo samples are multipliers; the old mean 0.0 projected a price near zero and the old std 1.0 produced negative prices
 - `universal_gear.__version__` reports 0.2.0, matching the package metadata
+- `agro` and `finance` monitors attach source degradations to every scorecard, and the terminal panel and xlsx dashboard count each degraded source once
 
 ### Added
 

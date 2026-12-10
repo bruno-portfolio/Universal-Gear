@@ -26,11 +26,11 @@ class AgroMonitor(BaseMonitor[AgroConfig]):
         scorecards: list[Scorecard] = []
         degradations: list[SourceDegradation] = []
 
-        for dec in decision.decisions:
-            scorecard = self._evaluate_decision(dec)
-            scorecards.append(scorecard)
-
         degradations.extend(await self._check_source_drift())
+
+        for dec in decision.decisions:
+            scorecard = self._evaluate_decision(dec, degradations)
+            scorecards.append(scorecard)
 
         accuracy_trend = self._compute_accuracy_trend(scorecards)
 
@@ -51,7 +51,9 @@ class AgroMonitor(BaseMonitor[AgroConfig]):
                 trend.append(round(hit_rate, 4))
         return trend
 
-    def _evaluate_decision(self, dec: DecisionObject) -> Scorecard:
+    def _evaluate_decision(
+        self, dec: DecisionObject, degradations: list[SourceDegradation]
+    ) -> Scorecard:
         """No observed outcome reaches this monitor yet, so the decision stays pending.
 
         Comparing a decision with itself would score every decision as a hit.
@@ -60,6 +62,7 @@ class AgroMonitor(BaseMonitor[AgroConfig]):
             decision_id=dec.decision_id,
             predictions_vs_reality=[],
             decision_outcome="pending",
+            source_degradations=degradations,
             lessons_learned=f"Evaluation for {self.config.commodity} pending actual market data.",
         )
 
