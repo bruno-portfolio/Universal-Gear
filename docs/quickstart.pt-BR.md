@@ -56,8 +56,8 @@ Saída esperada:
 │ OK  Compression  13 states │ weekly            │
 │ OK  Hypothesis   1 hypotheses                  │
 │ OK  Simulation   baseline + 10 scenarios       │
-│ OK  Decision     9 decisions │ alert            │
-│ OK  Feedback     9 scorecards │ hit_rate: 1.00  │
+│ OK  Decision     1 decisions │ report           │
+│ OK  Feedback     1 scorecards │ pending          │
 └────── SUCCESS - total: 0.0s ──────────────────┘
 ```
 

@@ -26,8 +26,8 @@ A ferramenta busca dados reais de preços da CEPEA, comprime o ruído diário em
 | OK  Compression   3 states | weekly             |
 | OK  Hypothesis    1 hypotheses                   |
 | OK  Simulation    baseline + 28 scenarios        |
-| OK  Decision      6 decisions | alert            |
-| OK  Feedback      6 scorecards | hit_rate: 1.00  |
+| OK  Decision      1 decisions | report           |
+| OK  Feedback      1 scorecards | pending         |
 +-------- SUCCESS - total: 2.1s -------------------+
 ```
 
@@ -35,10 +35,10 @@ O que cada linha significa:
 
 - **12 eventos coletados com confiabilidade 1.00** -- sua fonte de dados é confiável. O Universal Gear validou cada registro da CEPEA e nenhum estava corrompido ou ausente. Uma pontuação de confiabilidade abaixo de 0.10 interromperia o pipeline inteiramente.
 - **3 estados semanais** -- a ferramenta comprimiu o ruído diário de preços em padrões semanais. Em vez de ficar olhando para 12 pontos de dados individuais, você agora tem 3 períodos limpos e comparáveis.
-- **1 hipótese** -- o sistema detectou uma tendência de queda nos preços (ou um desvio sazonal, dependendo dos dados). Esta é uma afirmação testável, não um palpite -- ela vem com critérios de validação e de falsificação.
+- **1 hipótese** -- o sistema detectou uma tendência de queda nos preços (ou um desvio em relação à média recente, dependendo dos dados). Esta é uma afirmação testável, não um palpite -- ela vem com critérios de validação e de falsificação.
 - **28 cenários** -- o sistema projetou o que pode acontecer em seguida, combinando premissas de taxa de câmbio (BRL/USD), estimativas de produtividade da safra e níveis de prêmio de exportação. Cada cenário tem uma probabilidade, um intervalo de confiança e um nível de risco.
-- **6 decisões** -- recomendações concretas com níveis de risco. Por exemplo: "Scenario projects price at 142.50 BRL (+8.2% vs baseline). Consider forward selling or price fixation for soja." Cada decisão inclui o custo de estar errado nas duas direções.
-- **6 scorecards** -- na última vez, o sistema acertou 100% das vezes. A etapa de feedback avalia decisões passadas em relação aos resultados reais e ajusta as premissas do pipeline para a próxima execução.
+- **1 decisão** -- nenhum grupo de cenários que se movem na mesma direção chega à probabilidade mínima, então a recomendação é manter a posição e seguir monitorando. Quando um grupo chega, cada decisão cita o seu cenário, o preço projetado contra o baseline e a probabilidade somada do movimento, e inclui o custo de estar errado nas duas direções.
+- **1 scorecard** -- um por decisão, marcado como pendente: o monitor agro ainda não tem o resultado observado, então não pontua as decisões. Quando houver valores observados (por exemplo, pelo `actuals` do monitor de backtest), a etapa de feedback informa taxa de acerto, erro absoluto médio e viés com sinal.
 
 **Para o seu painel de BI**: Exporte o resultado completo como JSON estruturado para importar no Excel, Power BI ou qualquer outra ferramenta:
 
@@ -67,7 +67,7 @@ O pipeline `finance` aplica a mesma lógica de seis etapas a dados macroeconômi
 - **Hypothesis** -- Detecta anomalias como "USD/BRL se moveu 2.3 desvios padrão acima da média de 30 dias" e as enquadra como afirmações testáveis.
 - **Simulation** -- Projeta cenários combinando trajetórias de taxa, premissas de inflação e variáveis de política fiscal. Cada cenário recebe uma probabilidade e um nível de risco.
 - **Decision** -- Emite alertas como "Considere fazer hedge da exposição em USD" ou "A trajetória da SELIC sugere risco de duration na carteira de renda fixa", cada um com uma pontuação de confiança e uma estimativa de custo do erro.
-- **Feedback** -- Avalia se os alertas da semana passada estavam corretos, atualiza a confiabilidade das fontes e ajusta os pesos dos cenários para o próximo ciclo.
+- **Feedback** -- Mantém cada decisão pendente até o resultado observado estar disponível e verifica se a fonte do BCB mudou.
 
 O formato de saída é idêntico ao do pipeline agro. O mesmo painel Rich, as mesmas seis etapas, a mesma exportação em JSON. Se você já sabe ler a saída do agro, sabe ler a saída do finance.
 

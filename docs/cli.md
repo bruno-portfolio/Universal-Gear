@@ -42,7 +42,7 @@ ugear run <PIPELINE> [OPTIONS]
 
 | Name   | Description                                                                   |
 |--------|-------------------------------------------------------------------------------|
-| `toy`     | Synthetic data pipeline. Uses a synthetic collector, aggregator processor, seasonal anomaly detector, conditional scenario engine, alert emitter, and backtest monitor. Useful for development and demonstration. |
+| `toy`     | Synthetic data pipeline. Uses a synthetic collector, aggregator processor, z-score anomaly detector, conditional scenario engine, alert emitter, and backtest monitor. Useful for development and demonstration. |
 | `agro`    | Agribusiness pipeline. Pulls real data via the agrobr collector and runs agro-specific processor, analyzer, scenario engine, action emitter, and monitor stages. |
 | `finance` | Finance pipeline. Pulls macroeconomic data from BCB (Brazilian Central Bank) and runs finance-specific stages. |
 

@@ -247,6 +247,8 @@ Generates testable hypotheses from compressed market states.
 | `threshold` | `float \| tuple[float, float]` | required |
 | `description` | `str` | required |
 
+`holds(value)` -- whether an observed value of the metric meets the criterion. Operators: `gt`, `lt` and `between` (threshold `(low, high)`); any other operator raises `ValueError`. `Condition` (Decision stage) has the same method.
+
 **Hypothesis** -- Testable hypothesis derived from market states.
 
 | Field | Type | Default |
@@ -266,6 +268,10 @@ Generates testable hypotheses from compressed market states.
 Validators:
 - `needs_validation` -- `validation_criteria` must contain at least one entry.
 - `needs_falsification` -- `falsification_criteria` must contain at least one entry.
+
+`evaluate(observed)` -- the status that observed metric values give the hypothesis under its own criteria: `rejected` as soon as a falsification criterion holds, `confirmed` when every validation criterion is observed and holds, `pending` otherwise.
+
+In the built-in z-score analyzers (`zscore`, `seasonal` and the deviation checks of `agro` and `finance`), `confidence` is one minus the conformal p-value of the flagged value within its window, so it never exceeds `n / (n + 1)` for `n` values.
 
 **HypothesisResult** -- Full output of the Hypothesis stage.
 
@@ -291,7 +297,7 @@ Validators:
       "validation_criteria": [
         {
           "metric": "price_usd_per_ton",
-          "operator": ">=",
+          "operator": "gt",
           "threshold": 450.0,
           "description": "Price reaches 450 USD/ton"
         }
@@ -299,7 +305,7 @@ Validators:
       "falsification_criteria": [
         {
           "metric": "price_usd_per_ton",
-          "operator": "<",
+          "operator": "lt",
           "threshold": 400.0,
           "description": "Price drops below 400 USD/ton"
         }
@@ -352,6 +358,7 @@ Projects multiple scenarios from hypotheses, each with assumptions and risk leve
 | `projected_outcome` | `dict[str, float]` | required |
 | `confidence_interval` | `tuple[float, float]` | required |
 | `probability` | `float` (0--1) | required |
+| `probability_method` | `str` | `""` |
 | `risk_level` | `RiskLevel` | required |
 | `sensitivity` | `dict[str, float]` | `{}` |
 | `source_hypotheses` | `list[UUID]` | required |
@@ -365,6 +372,8 @@ Projects multiple scenarios from hypotheses, each with assumptions and risk leve
 | `stage` | `str` | `"simulation"` |
 
 Model validator `at_least_two_scenarios` -- `scenarios` must contain at least 2 entries (`MIN_SCENARIOS = 2`).
+
+Built-in models: Monte Carlo scenarios are percentile bands, with `probability` as the band mass and `confidence_interval` as the band range. Grid models (`conditional`, `agro`, `finance`) normalize `probability` so the grid sums to 1; the baseline carries the probability of the grid point nearest to it, since the baseline may lie off the grid. In `agro`, `sensitivity` is each variable's share of the projected price range over its grid.
 
 ### JSON Example
 
@@ -486,6 +495,8 @@ Produces actionable decision objects from scenario analysis.
 | `source_scenarios` | `list[UUID]` | required |
 | `created_at` | `datetime` | auto `utcnow` |
 
+Built-in actions act when the scenarios moving the same way add up to the minimum probability, and `confidence` is the probability of that move; in `conditional_alert`, whose condition is the scenario's own spread, it is the probability of a move at least that large. A no-action decision reports the probability that no actionable move happens.
+
 **DecisionResult** -- Full output of the Decision stage.
 
 | Field | Type | Default |
@@ -507,7 +518,7 @@ Produces actionable decision objects from scenario analysis.
         {
           "description": "Price stays below 440 USD/ton",
           "metric": "price_usd_per_ton",
-          "operator": "<",
+          "operator": "lt",
           "threshold": 440.0,
           "window": "7d"
         }
@@ -569,6 +580,8 @@ Evaluates past decisions against observed reality and updates source reliability
 | `error_pct` | `float` | required |
 | `within_confidence` | `bool` | required |
 
+`error_pct` is signed: `(predicted - actual) / abs(predicted) * 100`, positive when the projection was above reality. Bias averages it with its sign; the mean absolute error uses its absolute value.
+
 **SourceDegradation** -- Record of source reliability degradation.
 
 | Field | Type | Default |
@@ -591,6 +604,8 @@ Evaluates past decisions against observed reality and updates source reliability
 | `model_adjustments` | `list[str]` | `[]` |
 | `threshold_updates` | `dict[str, float]` | `{}` |
 | `lessons_learned` | `str \| None` | `None` |
+
+`decision_outcome` is `beneficial`, `neutral` or `detrimental` when the monitor compared predictions with observed values, and `pending` when it had none. Pending scorecards have no `predictions_vs_reality` and are left out of hit rate, error and bias. The `backtest` monitor reads observed values from `BacktestConfig.actuals` (metric to value) and checks each decision condition against them.
 
 **FeedbackResult** -- Full output of the Feedback stage.
 
@@ -620,7 +635,7 @@ Evaluates past decisions against observed reality and updates source reliability
           "within_confidence": true
         }
       ],
-      "decision_outcome": "Profitable. Forward purchase saved approx 8% vs spot at delivery.",
+      "decision_outcome": "beneficial",
       "source_degradations": [
         {
           "source_id": "cepea-soy",

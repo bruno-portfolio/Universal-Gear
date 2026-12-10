@@ -61,8 +61,8 @@ Output looks like this:
 │ OK  Compression  13 states │ weekly            │
 │ OK  Hypothesis   1 hypotheses                  │
 │ OK  Simulation   baseline + 10 scenarios       │
-│ OK  Decision     9 decisions │ alert            │
-│ OK  Feedback     9 scorecards │ hit_rate: 1.00  │
+│ OK  Decision     1 decisions │ report           │
+│ OK  Feedback     1 scorecards │ pending          │
 └────── SUCCESS - total: 0.0s ──────────────────┘
 ```
 
@@ -102,7 +102,8 @@ Decide, Feedback, Dashboard). Open it in Excel, Google Sheets, or
 LibreOffice Calc and explore the results.
 
 The Dashboard tab shows computed metrics: total decisions, hit rate, mean
-error, and overall status. No formulas to fill — everything is calculated
+error, and overall status. Hit rate and mean error stay N/A while every
+decision is pending an observed outcome. No formulas to fill — everything is calculated
 from the pipeline run.
 
 ## Build Your Own Plugin

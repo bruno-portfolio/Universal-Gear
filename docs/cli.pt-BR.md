@@ -45,7 +45,7 @@ ugear run <PIPELINE> [OPTIONS]
 
 | Nome   | Descrição                                                                   |
 |--------|-----------------------------------------------------------------------------|
-| `toy`     | Pipeline de dados sintéticos. Usa um coletor sintético, processador agregador, detector de anomalias sazonais, motor de cenários condicional, emissor de alertas e monitor de backtest. Útil para desenvolvimento e demonstração. |
+| `toy`     | Pipeline de dados sintéticos. Usa um coletor sintético, processador agregador, detector de anomalias por z-score, motor de cenários condicional, emissor de alertas e monitor de backtest. Útil para desenvolvimento e demonstração. |
 | `agro`    | Pipeline de agronegócio. Coleta dados reais via coletor agrobr e executa estágios específicos de agro: processador, analisador, motor de cenários, emissor de ações e monitor. |
 | `finance` | Pipeline financeiro. Coleta dados macroeconômicos do BCB (Banco Central do Brasil) e executa estágios específicos de finanças. |
 

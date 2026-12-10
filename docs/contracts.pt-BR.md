@@ -249,6 +249,8 @@ Gera hipóteses testáveis a partir de estados de mercado comprimidos.
 | `threshold` | `float \| tuple[float, float]` | obrigatório |
 | `description` | `str` | obrigatório |
 
+`holds(value)` -- indica se um valor observado da métrica atende ao critério. Operadores: `gt`, `lt` e `between` (threshold `(low, high)`); qualquer outro operador levanta `ValueError`. `Condition` (estágio de Decisão) tem o mesmo método.
+
 **Hypothesis** -- Hipótese testável derivada de estados de mercado.
 
 | Campo | Tipo | Padrão |
@@ -268,6 +270,10 @@ Gera hipóteses testáveis a partir de estados de mercado comprimidos.
 Validadores:
 - `needs_validation` -- `validation_criteria` deve conter pelo menos uma entrada.
 - `needs_falsification` -- `falsification_criteria` deve conter pelo menos uma entrada.
+
+`evaluate(observed)` -- o status que os valores observados das métricas dão à hipótese pelos seus próprios critérios: `rejected` assim que um critério de falsificação é atendido, `confirmed` quando todos os critérios de validação foram observados e atendidos, `pending` nos demais casos.
+
+Nos analisadores de z-score nativos (`zscore`, `seasonal` e as checagens de desvio de `agro` e `finance`), `confidence` é um menos o p-valor conformal do valor sinalizado dentro da sua janela, então nunca passa de `n / (n + 1)` para `n` valores.
 
 **HypothesisResult** -- Saída completa do estágio de Hipótese.
 
@@ -293,7 +299,7 @@ Validadores:
       "validation_criteria": [
         {
           "metric": "price_usd_per_ton",
-          "operator": ">=",
+          "operator": "gt",
           "threshold": 450.0,
           "description": "Price reaches 450 USD/ton"
         }
@@ -301,7 +307,7 @@ Validadores:
       "falsification_criteria": [
         {
           "metric": "price_usd_per_ton",
-          "operator": "<",
+          "operator": "lt",
           "threshold": 400.0,
           "description": "Price drops below 400 USD/ton"
         }
@@ -354,6 +360,7 @@ Projeta múltiplos cenários a partir de hipóteses, cada um com premissas e ní
 | `projected_outcome` | `dict[str, float]` | obrigatório |
 | `confidence_interval` | `tuple[float, float]` | obrigatório |
 | `probability` | `float` (0--1) | obrigatório |
+| `probability_method` | `str` | `""` |
 | `risk_level` | `RiskLevel` | obrigatório |
 | `sensitivity` | `dict[str, float]` | `{}` |
 | `source_hypotheses` | `list[UUID]` | obrigatório |
@@ -367,6 +374,8 @@ Projeta múltiplos cenários a partir de hipóteses, cada um com premissas e ní
 | `stage` | `str` | `"simulation"` |
 
 Validador de modelo `at_least_two_scenarios` -- `scenarios` deve conter pelo menos 2 entradas (`MIN_SCENARIOS = 2`).
+
+Modelos nativos: os cenários do Monte Carlo são faixas de percentil, com `probability` igual à massa da faixa e `confidence_interval` igual ao intervalo da faixa. Os modelos de grade (`conditional`, `agro`, `finance`) normalizam `probability` para que a grade some 1; o baseline carrega a probabilidade do ponto da grade mais próximo dele, já que o baseline pode ficar fora da grade. No `agro`, `sensitivity` é a fatia de cada variável na amplitude do preço projetado ao longo da sua grade.
 
 ### Exemplo JSON
 
@@ -488,6 +497,8 @@ Produz objetos de decisão acionáveis a partir da análise de cenários.
 | `source_scenarios` | `list[UUID]` | obrigatório |
 | `created_at` | `datetime` | auto `utcnow` |
 
+As ações nativas agem quando os cenários que se movem na mesma direção somam a probabilidade mínima, e `confidence` é a probabilidade desse movimento; no `conditional_alert`, cuja condição é o spread do próprio cenário, é a probabilidade de um movimento pelo menos desse tamanho. Uma decisão sem ação informa a probabilidade de nenhum movimento acionável acontecer.
+
 **DecisionResult** -- Saída completa do estágio de Decisão.
 
 | Campo | Tipo | Padrão |
@@ -509,7 +520,7 @@ Produz objetos de decisão acionáveis a partir da análise de cenários.
         {
           "description": "Price stays below 440 USD/ton",
           "metric": "price_usd_per_ton",
-          "operator": "<",
+          "operator": "lt",
           "threshold": 440.0,
           "window": "7d"
         }
@@ -571,6 +582,8 @@ Avalia decisões passadas em relação à realidade observada e atualiza a confi
 | `error_pct` | `float` | obrigatório |
 | `within_confidence` | `bool` | obrigatório |
 
+`error_pct` tem sinal: `(predicted - actual) / abs(predicted) * 100`, positivo quando a projeção ficou acima da realidade. O viés faz a média com o sinal; o erro absoluto médio usa o valor absoluto.
+
 **SourceDegradation** -- Registro de degradação da confiabilidade de uma fonte.
 
 | Campo | Tipo | Padrão |
@@ -593,6 +606,8 @@ Avalia decisões passadas em relação à realidade observada e atualiza a confi
 | `model_adjustments` | `list[str]` | `[]` |
 | `threshold_updates` | `dict[str, float]` | `{}` |
 | `lessons_learned` | `str \| None` | `None` |
+
+`decision_outcome` é `beneficial`, `neutral` ou `detrimental` quando o monitor comparou as previsões com valores observados, e `pending` quando não havia nenhum. Scorecards pendentes não têm `predictions_vs_reality` e ficam fora da taxa de acerto, do erro e do viés. O monitor `backtest` lê os valores observados de `BacktestConfig.actuals` (métrica para valor) e confere cada condição da decisão contra eles.
 
 **FeedbackResult** -- Saída completa do estágio de Feedback.
 
@@ -622,7 +637,7 @@ Avalia decisões passadas em relação à realidade observada e atualiza a confi
           "within_confidence": true
         }
       ],
-      "decision_outcome": "Profitable. Forward purchase saved approx 8% vs spot at delivery.",
+      "decision_outcome": "beneficial",
       "source_degradations": [
         {
           "source_id": "cepea-soy",

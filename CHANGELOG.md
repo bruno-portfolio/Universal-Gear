@@ -5,6 +5,30 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Monte Carlo scenarios are percentile bands: `probability` is the band mass instead of the percentile level, so the alert no longer acts on a 5% tail with 95% confidence
+- Grid scenario probabilities (`conditional`, `agro`, `finance`) sum to 1 over the grid, with the baseline carrying the probability of its nearest grid point, and decisions act on the summed probability of the scenarios moving the same way
+- The conditional model projects each variable's change against its median instead of treating levels as multipliers, and rejects a variable with no values or a median that is not positive
+- No-action decisions report the probability that no actionable move happens
+- `error_pct` keeps its sign, so bias is no longer equal to the mean absolute error
+- Monitors no longer score decisions against invented outcomes: `backtest` checks conditions against observed values and decisions without them stay `pending`
+- The seasonal detector compares each value with the same phase of past cycles (`cycle_periods` was ignored)
+- Z-score analyzers use the sample standard deviation and report confidence from an exact conformal p-value
+- The agro model derives `sensitivity` from its projection and centers the exchange effect on the configured rates
+
+### Added
+
+- `ValidationCriterion.holds`, `Condition.holds` and `Hypothesis.evaluate` judge criteria and hypotheses against observed values
+
+### Changed
+
+- `BacktestConfig` takes `actuals` (metric to observed value); `seed`, `simulated_noise` and `use_simulated_actuals` were removed
+- `ugear run toy` uses the z-score detector
+- The track record shows pending decisions instead of a hit rate when no outcome was observed
+
 ## [0.2.0] - 2026-02-08
 
 ### Added

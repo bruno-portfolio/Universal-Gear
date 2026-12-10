@@ -61,8 +61,8 @@ A saída fica assim:
 │ OK  Compression  13 states │ weekly            │
 │ OK  Hypothesis   1 hypotheses                  │
 │ OK  Simulation   baseline + 10 scenarios       │
-│ OK  Decision     9 decisions │ alert            │
-│ OK  Feedback     9 scorecards │ hit_rate: 1.00  │
+│ OK  Decision     1 decisions │ report           │
+│ OK  Feedback     1 scorecards │ pending          │
 └────── SUCCESS - total: 0.0s ──────────────────┘
 ```
 
@@ -102,7 +102,8 @@ Feedback, Dashboard). Abra no Excel, Google Sheets ou LibreOffice Calc e
 explore os resultados.
 
 A aba Dashboard mostra métricas calculadas: total de decisões, taxa de
-acerto, erro médio e status geral. Nada pra preencher -- tudo é calculado
+acerto, erro médio e status geral. Taxa de acerto e erro médio ficam N/A
+enquanto todas as decisões aguardam o resultado observado. Nada pra preencher -- tudo é calculado
 a partir da execução do pipeline.
 
 ## Crie Seu Próprio Plugin

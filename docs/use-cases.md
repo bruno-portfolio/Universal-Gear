@@ -24,8 +24,8 @@ The tool fetches real price data from CEPEA, compresses daily noise into weekly 
 | OK  Compression   3 states | weekly             |
 | OK  Hypothesis    1 hypotheses                   |
 | OK  Simulation    baseline + 28 scenarios        |
-| OK  Decision      6 decisions | alert            |
-| OK  Feedback      6 scorecards | hit_rate: 1.00  |
+| OK  Decision      1 decisions | report           |
+| OK  Feedback      1 scorecards | pending         |
 +-------- SUCCESS - total: 2.1s -------------------+
 ```
 
@@ -33,10 +33,10 @@ What each line means:
 
 - **12 events collected with 1.00 reliability** -- your data source is trustworthy. Universal Gear validated every record from CEPEA and none were corrupt or missing. A reliability score below 0.10 would halt the pipeline entirely.
 - **3 weekly states** -- the tool compressed daily price noise into weekly patterns. Instead of staring at 12 individual data points, you now have 3 clean, comparable periods.
-- **1 hypothesis** -- the system detected a falling price trend (or a seasonal deviation, depending on the data). This is a testable claim, not a guess -- it comes with validation and falsification criteria.
+- **1 hypothesis** -- the system detected a falling price trend (or a deviation from the recent mean, depending on the data). This is a testable claim, not a guess -- it comes with validation and falsification criteria.
 - **28 scenarios** -- it projected what could happen next by combining exchange rate assumptions (BRL/USD), harvest yield estimates, and export premium levels. Each scenario has a probability, a confidence interval, and a risk level.
-- **6 decisions** -- concrete recommendations with risk levels. For example: "Scenario projects price at 142.50 BRL (+8.2% vs baseline). Consider forward selling or price fixation for soja." Each decision includes the cost of being wrong in both directions.
-- **6 scorecards** -- last time, the system got it right 100% of the time. The feedback stage evaluates past decisions against actual outcomes and adjusts the pipeline's assumptions for the next run.
+- **1 decision** -- no group of scenarios moving the same way reaches the minimum probability, so the recommendation is to hold and keep monitoring. When a group does, each decision names its scenario, the projected price against the baseline and the combined probability of the move, and includes the cost of being wrong in both directions.
+- **1 scorecard** -- one per decision, marked pending: the agro monitor has no observed outcome yet, so it does not score them. Once observed values exist (for example through the backtest monitor's `actuals`), the feedback stage reports hit rate, mean absolute error and signed bias.
 
 **For your BI dashboard**: Export the full result as structured JSON for import into Excel, Power BI, or any other tool:
 
@@ -65,7 +65,7 @@ The `finance` pipeline applies the same six-stage logic to macroeconomic data:
 - **Hypothesis** -- Detects anomalies such as "USD/BRL moved 2.3 standard deviations above its 30-day mean" and frames them as testable claims.
 - **Simulation** -- Projects scenarios by combining rate paths, inflation assumptions, and fiscal policy variables. Each scenario gets a probability and a risk level.
 - **Decision** -- Emits alerts like "Consider hedging USD exposure" or "SELIC path suggests duration risk in fixed-income portfolio," each with a confidence score and a cost-of-error estimate.
-- **Feedback** -- Evaluates whether last week's alerts were correct, updates source reliability, and tunes scenario weights for the next cycle.
+- **Feedback** -- Keeps each decision pending until its observed outcome is available and checks the BCB source for drift.
 
 The output format is identical to the agro pipeline. The same Rich panel, the same six stages, the same JSON export. If you already know how to read agro output, you know how to read finance output.
 
