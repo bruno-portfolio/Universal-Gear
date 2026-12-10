@@ -293,6 +293,12 @@ def test_hypothesis_result_valid_construction(hypothesis_result):
 
 
 @pytest.mark.offline
+def test_hypothesis_result_history_defaults_empty(hypothesis_result):
+    assert hypothesis_result.history == {}
+    assert "history" in hypothesis_result.model_dump()
+
+
+@pytest.mark.offline
 def test_scenario_valid_construction(scenarios):
     s = scenarios[0]
     assert isinstance(s.scenario_id, UUID)

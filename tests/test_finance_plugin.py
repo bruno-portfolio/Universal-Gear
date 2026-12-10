@@ -691,6 +691,16 @@ class TestFinanceCoherenceImprovements:
         assert result.context["exchange_rate"] == pytest.approx(5.49)
 
     @pytest.mark.offline
+    async def test_finance_analyzer_history_carries_observed_signals(self):
+        rates = [5.50, 5.52, 5.48, 5.51, 5.49]
+        analyzer = FinanceAnalyzer(config=FinanceConfig())
+
+        result = await analyzer.analyze(_make_compression(rates))
+
+        assert result.history == {"exchange_rate": rates}
+        assert result.context == {"exchange_rate": rates[-1]}
+
+    @pytest.mark.offline
     async def test_model_anchors_baseline_from_context(self):
         engine = FinanceScenarioEngine(config=FinanceModelConfig())
         hr = HypothesisResult(

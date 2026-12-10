@@ -287,7 +287,11 @@ How the built-in analyzers set `confidence`:
 |-------|------|---------|
 | `hypotheses` | `list[Hypothesis]` | required |
 | `states_analyzed` | `int` | required |
+| `context` | `dict[str, float]` | `{}` |
+| `history` | `dict[str, list[float]]` | `{}` |
 | `stage` | `str` | `"hypothesis"` |
+
+`context` carries the latest observed value of each signal and `history` its full series, oldest first; the `agro` and `finance` analyzers fill both for their models.
 
 ### JSON Example
 

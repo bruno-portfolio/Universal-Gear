@@ -623,6 +623,16 @@ class TestAgroCoherenceImprovements:
         assert result.context["price"] == pytest.approx(99.0)
 
     @pytest.mark.offline
+    async def test_agro_analyzer_history_carries_price_series(self):
+        prices = [100.0, 102.0, 98.0, 101.0, 99.0]
+        analyzer = AgroAnalyzer(config=AgroConfig())
+
+        result = await analyzer.analyze(_make_compression(prices))
+
+        assert result.history == {"price": prices}
+        assert result.context["price"] == prices[-1]
+
+    @pytest.mark.offline
     async def test_model_anchors_baseline_from_context(self):
         engine = AgroScenarioEngine(config=AgroModelConfig())
         hr = HypothesisResult(

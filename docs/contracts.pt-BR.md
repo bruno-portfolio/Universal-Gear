@@ -289,7 +289,11 @@ Como os analisadores nativos definem `confidence`:
 |-------|------|--------|
 | `hypotheses` | `list[Hypothesis]` | obrigatório |
 | `states_analyzed` | `int` | obrigatório |
+| `context` | `dict[str, float]` | `{}` |
+| `history` | `dict[str, list[float]]` | `{}` |
 | `stage` | `str` | `"hypothesis"` |
+
+`context` traz o último valor observado de cada sinal e `history` a série inteira, do mais antigo ao mais recente; os analisadores `agro` e `finance` preenchem os dois para os seus modelos.
 
 ### Exemplo JSON
 

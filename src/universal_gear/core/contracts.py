@@ -252,6 +252,7 @@ class HypothesisResult(BaseModel):
     hypotheses: list[Hypothesis]
     states_analyzed: int
     context: dict[str, float] = Field(default_factory=dict)
+    history: dict[str, list[float]] = Field(default_factory=dict)
     stage: str = "hypothesis"
 
 

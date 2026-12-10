@@ -50,6 +50,7 @@ class AgroAnalyzer(BaseAnalyzer[AgroConfig]):
             hypotheses=hypotheses,
             states_analyzed=len(compression.states),
             context=context,
+            history=self._build_history(compression.states),
         )
 
     def _build_context(self, states: list[MarketState]) -> dict[str, float]:
@@ -60,6 +61,15 @@ class AgroAnalyzer(BaseAnalyzer[AgroConfig]):
             if values:
                 context[signal_name] = values[-1]
         return context
+
+    def _build_history(self, states: list[MarketState]) -> dict[str, list[float]]:
+        """Full series of each context signal, oldest first, for the model to measure past moves."""
+        history: dict[str, list[float]] = {}
+        for signal_name in ("price", "production"):
+            values = _extract_signal(states, signal_name)
+            if values:
+                history[signal_name] = values
+        return history
 
     def _null_hypothesis(self, states: list[MarketState]) -> Hypothesis:
         """Generate a null hypothesis when no anomalies are detected.
