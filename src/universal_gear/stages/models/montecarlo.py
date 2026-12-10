@@ -51,7 +51,13 @@ class MonteCarloModelConfig(BaseModel):
 
 @register_model("montecarlo")
 class MonteCarloSimulator(BaseSimulator[MonteCarloModelConfig]):
-    """Generates scenarios by sampling from configured distributions."""
+    """Generates scenarios by sampling from configured distributions.
+
+    The configured percentiles split the sampled prices into three bands: below the low percentile
+    (pessimistic), between the two (baseline) and above the high one (optimistic). Each scenario
+    describes its band: probability mass as probability, median as projection and range as
+    confidence interval, so the three probabilities sum to one.
+    """
 
     async def simulate(self, hypotheses: HypothesisResult) -> SimulationResult:
         rng = np.random.default_rng(self.config.seed)
@@ -61,33 +67,29 @@ class MonteCarloSimulator(BaseSimulator[MonteCarloModelConfig]):
         prices = self._compute_prices(samples)
 
         p_low, p_high = self.config.percentiles
-        low_price = float(np.percentile(prices, p_low * 100))
-        med_price = float(np.percentile(prices, 50))
-        high_price = float(np.percentile(prices, p_high * 100))
-
         pessimistic = self._make_scenario(
             "pessimistic",
-            low_price,
+            prices,
+            (0.0, p_low),
             samples,
-            p_low,
             source_ids,
-            description=f"Monte Carlo p{int(p_low * 100)} outcome",
+            description=f"Monte Carlo outcomes below p{p_low * 100:g}",
         )
         baseline = self._make_scenario(
-            "baseline (p50)",
-            med_price,
+            "baseline (central band)",
+            prices,
+            (p_low, p_high),
             samples,
-            0.5,
             source_ids,
-            description="Monte Carlo median outcome",
+            description=f"Monte Carlo outcomes between p{p_low * 100:g} and p{p_high * 100:g}",
         )
         optimistic = self._make_scenario(
             "optimistic",
-            high_price,
+            prices,
+            (p_high, 1.0),
             samples,
-            p_high,
             source_ids,
-            description=f"Monte Carlo p{int(p_high * 100)} outcome",
+            description=f"Monte Carlo outcomes above p{p_high * 100:g}",
         )
 
         return SimulationResult(
@@ -119,9 +121,9 @@ class MonteCarloSimulator(BaseSimulator[MonteCarloModelConfig]):
     def _make_scenario(
         self,
         name: str,
-        price: float,
+        prices: np.ndarray,
+        band: tuple[float, float],
         samples: dict[str, np.ndarray],
-        probability: float,
         source_ids: list[UUID],
         *,
         description: str,
@@ -135,8 +137,9 @@ class MonteCarloSimulator(BaseSimulator[MonteCarloModelConfig]):
             for var_name, vals in samples.items()
         ]
 
-        ci_low = round(price * 0.85, 2)
-        ci_high = round(price * 1.15, 2)
+        low, high = band
+        price = float(np.quantile(prices, (low + high) / 2))
+        ci_low, ci_high = (float(q) for q in np.quantile(prices, [low, high]))
 
         deviation = abs(price - self.config.base_price) / self.config.base_price
         risk = self._assess_risk(deviation)
@@ -146,8 +149,9 @@ class MonteCarloSimulator(BaseSimulator[MonteCarloModelConfig]):
             description=description,
             assumptions=assumptions,
             projected_outcome={"price": round(price, 2)},
-            confidence_interval=(ci_low, ci_high),
-            probability=round(probability, 2),
+            confidence_interval=(round(ci_low, 2), round(ci_high, 2)),
+            probability=round(high - low, 4),
+            probability_method="monte_carlo_band_mass",
             risk_level=risk,
             sensitivity=dict(self.config.sensitivity_weights),
             source_hypotheses=source_ids,

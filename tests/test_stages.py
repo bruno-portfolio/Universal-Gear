@@ -31,6 +31,11 @@ from universal_gear.stages.models.conditional import (
     ConditionalModelConfig,
     ConditionalScenarioEngine,
 )
+from universal_gear.stages.models.montecarlo import (
+    DistributionSpec,
+    MonteCarloModelConfig,
+    MonteCarloSimulator,
+)
 from universal_gear.stages.monitors.backtest import BacktestConfig, BacktestMonitor
 from universal_gear.stages.processors.aggregator import AggregatorConfig, AggregatorProcessor
 
@@ -294,6 +299,45 @@ class TestConditionalScenarioEngine:
         assert result.baseline is not None
         baseline_ids = {s.scenario_id for s in result.scenarios}
         assert result.baseline.scenario_id in baseline_ids
+
+
+def _monte_carlo(**kwargs) -> MonteCarloSimulator:
+    return MonteCarloSimulator(
+        MonteCarloModelConfig(
+            distributions={"fx": DistributionSpec(mean=1.0, std=0.1)},
+            sensitivity_weights={"fx": 1.0},
+            **kwargs,
+        )
+    )
+
+
+class TestMonteCarloSimulator:
+    """Tests for MonteCarloSimulator (stages.models.montecarlo)."""
+
+    @pytest.mark.offline
+    async def test_scenarios_are_bands_whose_probabilities_sum_to_one(self, hypothesis_result):
+        result = await _monte_carlo().simulate(hypothesis_result)
+
+        assert [s.probability for s in result.scenarios] == [0.05, 0.9, 0.05]
+        assert all(s.probability_method == "monte_carlo_band_mass" for s in result.scenarios)
+
+    @pytest.mark.offline
+    async def test_projection_lies_inside_its_contiguous_band(self, hypothesis_result):
+        result = await _monte_carlo().simulate(hypothesis_result)
+
+        pessimistic, baseline, optimistic = result.scenarios
+        for scenario in result.scenarios:
+            low, high = scenario.confidence_interval
+            assert low <= scenario.projected_outcome["price"] <= high
+        assert pessimistic.confidence_interval[1] == baseline.confidence_interval[0]
+        assert baseline.confidence_interval[1] == optimistic.confidence_interval[0]
+
+    @pytest.mark.offline
+    async def test_alert_does_not_act_on_a_five_percent_tail(self, hypothesis_result):
+        simulation = await _monte_carlo().simulate(hypothesis_result)
+        result = await ConditionalAlertEmitter(AlertConfig()).decide(simulation)
+
+        assert [d.decision_type for d in result.decisions] == [DecisionType.REPORT]
 
 
 class TestConditionalAlertEmitter:
