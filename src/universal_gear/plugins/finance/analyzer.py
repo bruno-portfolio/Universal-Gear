@@ -241,7 +241,7 @@ class FinanceAnalyzer(BaseAnalyzer[FinanceConfig]):
         if len(returns) < MIN_STATES_FOR_ANALYSIS:
             return []
 
-        historical_vol = float(np.std(returns[:-1]))
+        historical_vol = float(np.std(returns[:-1], ddof=1))
         if historical_vol == 0:
             return []
 

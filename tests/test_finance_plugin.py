@@ -260,6 +260,13 @@ class TestFinanceAnalyzer:
         assert spike.confidence == pytest.approx(1 - 1 / 5)
         assert "conformal p-value 0.20" in spike.rationale
 
+    @pytest.mark.offline
+    async def test_volatility_spike_is_measured_against_the_sample_deviation(self):
+        analyzer = self._make_analyzer()
+        result = await analyzer.analyze(_make_compression([5.00, 5.05, 5.00, 5.05, 5.13]))
+
+        assert [h for h in result.hypotheses if "volatility" in h.statement.lower()] == []
+
 
 # ---------------------------------------------------------------------------
 # Model (Scenario Engine)

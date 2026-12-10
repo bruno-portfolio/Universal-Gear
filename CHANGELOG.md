@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `finance` scenarios are named by their USD/BRL and SELIC levels instead of by the grid median, so names are unique and a scenario below the baseline is no longer called a USD strengthening
 - Trend hypotheses of `agro` and `finance` report as confidence one minus the chance that a random walk makes the same run (0.5 over three periods) instead of scaling with the size of the move
 - The `finance` volatility spike reports confidence from the conformal p-value of the latest return
+- The `finance` volatility spike compares the latest return with the sample standard deviation of past returns
 
 ### Added
 
