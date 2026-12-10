@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+from numbers import Number
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -183,38 +184,33 @@ def _xlsx_data_rows(ws: Any, start: int, rows: list[list[Any]]) -> int:
 
 
 def _xlsx_observe(wb: Any, result: PipelineResult) -> None:
-    from universal_gear.cli.spreadsheet import (
-        COL_WIDTH_MEDIUM,
-        COL_WIDTH_NARROW,
-        COL_WIDTH_WIDE,
-    )
+    from universal_gear.cli.spreadsheet import COL_WIDTH_MEDIUM, COL_WIDTH_NARROW
 
-    headers = [
-        "Data", "Fonte", "Tipo", "Descricao",
-        "Valor", "Unidade", "Confiavel",
-    ]
+    events = result.collection.events if result.collection else []
+    fields = list(dict.fromkeys(key for evt in events for key in evt.data))
+    headers = ["Data", "Fonte", "Tipo", *fields, "Confiavel"]
     widths = [
         COL_WIDTH_NARROW, COL_WIDTH_MEDIUM, COL_WIDTH_NARROW,
-        COL_WIDTH_WIDE, COL_WIDTH_NARROW, COL_WIDTH_NARROW,
-        COL_WIDTH_NARROW,
+        *[COL_WIDTH_MEDIUM] * len(fields), COL_WIDTH_NARROW,
     ]
     ws, row = _xlsx_setup(
         wb, 0, "OBSERVAR: Dados brutos coletados pelo pipeline.",
         headers, widths,
     )
-    if not result.collection:
-        return
 
     rows: list[list[Any]] = []
-    for evt in result.collection.events:
+    for evt in events:
         ts = evt.timestamp.strftime("%Y-%m-%d %H:%M")
         rows.append([
             ts, evt.source.source_id, evt.source.source_type.value,
-            evt.data.get("description", evt.data.get("metric", "")),
-            evt.data.get("value", ""), evt.data.get("unit", ""),
+            *(_xlsx_scalar(evt.data.get(key)) for key in fields),
             evt.source.reliability.value,
         ])
     _xlsx_data_rows(ws, row, rows)
+
+
+def _xlsx_scalar(value: Any) -> Any:
+    return value if value is None or isinstance(value, str | Number) else str(value)
 
 
 def _xlsx_compress(wb: Any, result: PipelineResult) -> None:

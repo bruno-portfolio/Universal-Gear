@@ -184,6 +184,21 @@ class TestExportXlsx:
         ]
         assert len(data_rows) == EVENT_COUNT
 
+    def test_observe_exports_collector_fields(self, tmp_path: Path):
+        result = _make_result()
+        quality = result.collection.quality_report
+        event = RawEvent(
+            source=quality.source, timestamp=NOW,
+            data={"valor": 132.48, "unidade": "BRL/sc60kg"},
+        )
+        result.collection = CollectionResult(events=[event], quality_report=quality)
+        path = export_xlsx(result, tmp_path / "observe.xlsx")
+        ws = load_workbook(str(path))[SHEET_NAMES[0]]
+        header = [cell.value for cell in ws[2]]
+        first_row = [cell.value for cell in ws[3]]
+        assert header == ["Data", "Fonte", "Tipo", "valor", "unidade", "Confiavel"]
+        assert first_row[3:5] == [132.48, "BRL/sc60kg"]
+
     def test_decide_has_correct_columns(self, xlsx_path: Path):
         wb = load_workbook(str(xlsx_path))
         ws = wb[SHEET_NAMES[4]]
