@@ -16,7 +16,11 @@ from universal_gear.core.contracts import (
 )
 from universal_gear.core.interfaces import BaseAnalyzer
 from universal_gear.core.registry import register_analyzer
-from universal_gear.core.stats import conformal_p_value, monotone_run_p_value
+from universal_gear.core.stats import (
+    conformal_p_value,
+    monotone_run_p_value,
+    walk_forward_coverage,
+)
 from universal_gear.plugins.finance.config import FinanceConfig
 
 ZSCORE_ANOMALY_THRESHOLD = 2.0
@@ -59,21 +63,32 @@ class FinanceAnalyzer(BaseAnalyzer[FinanceConfig]):
         return context
 
     def _null_hypothesis(self, states: list[MarketState]) -> Hypothesis:
-        """Generate a null hypothesis when no anomalies are detected."""
+        """Generate a null hypothesis when no anomalies are detected.
+
+        Its confidence is the share of past rates within ``ZSCORE_ANOMALY_THRESHOLD`` std devs of
+        the mean of the rates before them, or 0.5 when there are too few states to measure it.
+        """
         now = datetime.now(UTC)
         source_ids = [s.state_id for s in states[-TREND_PERIODS:]] if states else []
         rates = _extract_signal(states, "exchange_rate")
         summary = f"{rates[-1]:.4f}" if rates else "N/A"
+        within, scored = walk_forward_coverage(rates, ZSCORE_ANOMALY_THRESHOLD)
+        confidence = within / scored if scored else 0.5
+        coverage = (
+            f"USD/BRL stayed within {ZSCORE_ANOMALY_THRESHOLD} std devs of the mean of the rates "
+            f"before it in {within} of {scored} periods ({confidence:.0%})."
+            if scored
+            else "Too few states to measure how often USD/BRL stays within its normal range."
+        )
 
         return Hypothesis(
             statement=f"USD/BRL within normal range ({summary})",
             rationale=(
                 f"No anomalies, trends, or volatility spikes detected "
-                f"across {len(states)} weekly states. "
-                f"Market conditions are within historical parameters."
+                f"across {len(states)} weekly states. {coverage}"
             ),
             status=HypothesisStatus.PENDING,
-            confidence=0.8,
+            confidence=round(confidence, 4),
             valid_until=now + timedelta(days=14),
             validation_criteria=[
                 ValidationCriterion(

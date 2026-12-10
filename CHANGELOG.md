@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Trend hypotheses of `agro` and `finance` report as confidence one minus the chance that a random walk makes the same run (0.5 over three periods) instead of scaling with the size of the move
 - The `finance` volatility spike reports confidence from the conformal p-value of the latest return
 - The `finance` volatility spike compares the latest return with the sample standard deviation of past returns
+- Normal-range hypotheses of `agro` and `finance` report as confidence the walk-forward coverage of their own criterion instead of a fixed 0.8, or 0.5 when there are too few states to measure it
 
 ### Added
 

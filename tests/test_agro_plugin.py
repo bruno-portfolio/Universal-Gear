@@ -208,6 +208,26 @@ class TestAgroAnalyzer:
         assert hypothesis.evaluate({"price_deviation_std": -2.0}) == HypothesisStatus.REJECTED
 
     @pytest.mark.offline
+    async def test_normal_range_confidence_is_the_walk_forward_coverage(self):
+        analyzer = self._make_analyzer()
+        prices = [100.0, 102.0, 101.0, 102.8, 110.0, 104.0, 105.0]
+        result = await analyzer.analyze(_make_compression(prices))
+
+        (hypothesis,) = result.hypotheses
+        assert "within normal range" in hypothesis.statement
+        assert hypothesis.confidence == pytest.approx(0.6)
+        assert "in 3 of 5 periods (60%)" in hypothesis.rationale
+
+    @pytest.mark.offline
+    async def test_normal_range_confidence_with_too_few_states_is_even(self):
+        analyzer = self._make_analyzer()
+        result = await analyzer.analyze(_make_compression([100.0, 101.0]))
+
+        (hypothesis,) = result.hypotheses
+        assert hypothesis.confidence == 0.5
+        assert "Too few states to measure" in hypothesis.rationale
+
+    @pytest.mark.offline
     async def test_check_price_trend_rising(self):
         """Consistently rising prices over last 3 periods should be detected."""
         analyzer = self._make_analyzer()

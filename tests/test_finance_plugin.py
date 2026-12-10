@@ -200,6 +200,26 @@ class TestFinanceAnalyzer:
         assert hypothesis.evaluate({"exchange_rate_zscore": -2.5}) == HypothesisStatus.REJECTED
 
     @pytest.mark.offline
+    async def test_normal_range_confidence_is_the_walk_forward_coverage(self):
+        analyzer = self._make_analyzer()
+        rates = [5.00, 5.10, 5.05, 5.14, 5.50, 5.20, 5.25, 5.22]
+        result = await analyzer.analyze(_make_compression(rates))
+
+        (hypothesis,) = result.hypotheses
+        assert "within normal range" in hypothesis.statement
+        assert hypothesis.confidence == pytest.approx(5 / 6, abs=1e-4)
+        assert "in 5 of 6 periods (83%)" in hypothesis.rationale
+
+    @pytest.mark.offline
+    async def test_normal_range_confidence_with_too_few_states_is_even(self):
+        analyzer = self._make_analyzer()
+        result = await analyzer.analyze(_make_compression([5.5, 5.6]))
+
+        (hypothesis,) = result.hypotheses
+        assert hypothesis.confidence == 0.5
+        assert "Too few states to measure" in hypothesis.rationale
+
+    @pytest.mark.offline
     async def test_detects_exchange_anomaly_above(self):
         analyzer = self._make_analyzer()
         # Small variance in history, then a big spike

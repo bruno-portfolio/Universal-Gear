@@ -25,3 +25,24 @@ def conformal_p_value(history: Sequence[float], current: float) -> float:
 def monotone_run_p_value(length: int) -> float:
     """Chance that a symmetric random walk rises or falls at every step across ``length`` values."""
     return 2 * 0.5 ** (length - 1)
+
+
+def walk_forward_coverage(values: Sequence[float], k: float) -> tuple[int, int]:
+    """Count the values within ``k`` sample std devs of the mean of the values before them.
+
+    Each value from the third on is scored as the z-score analyzers score the latest one, against
+    all the values before it; a history without spread is skipped, as they skip it.
+
+    Returns:
+        How many scored values stayed within ``k``, and how many were scored.
+    """
+    arr = np.asarray(values, dtype=float)
+    within = scored = 0
+    for i in range(2, len(arr)):
+        std = float(np.std(arr[:i], ddof=1))
+        if std == 0:
+            continue
+        mean = float(np.mean(arr[:i]))
+        scored += 1
+        within += abs((float(arr[i]) - mean) / std) <= k
+    return within, scored
