@@ -394,6 +394,20 @@ class TestMonteCarloSimulator:
         assert all(s.probability_method == "monte_carlo_band_mass" for s in result.scenarios)
 
     @pytest.mark.offline
+    async def test_default_distribution_is_a_neutral_multiplier(self, hypothesis_result):
+        simulator = MonteCarloSimulator(
+            MonteCarloModelConfig(
+                distributions={"fx": DistributionSpec()},
+                sensitivity_weights={"fx": 1.0},
+            )
+        )
+        result = await simulator.simulate(hypothesis_result)
+
+        assert result.baseline is not None
+        assert result.baseline.projected_outcome["price"] == pytest.approx(100.0, abs=1.0)
+        assert all(s.confidence_interval[0] > 0 for s in result.scenarios)
+
+    @pytest.mark.offline
     async def test_projection_lies_inside_its_contiguous_band(self, hypothesis_result):
         result = await _monte_carlo().simulate(hypothesis_result)
 

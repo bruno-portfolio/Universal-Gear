@@ -29,11 +29,15 @@ RISK_MEDIUM_THRESHOLD = 0.15
 
 
 class DistributionSpec(BaseModel):
-    """Specification for a random variable's distribution."""
+    """Specification for a random variable's distribution.
+
+    Samples are multipliers of ``base_price``: a mean of 1.0 means no change, and ``std`` is
+    relative, so 0.1 moves the price by 10% of ``base_price`` per unit of sensitivity weight.
+    """
 
     dist_type: str = "normal"
-    mean: float = 0.0
-    std: float = 1.0
+    mean: float = 1.0
+    std: float = 0.1
     low: float | None = None
     high: float | None = None
 
