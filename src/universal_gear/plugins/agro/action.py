@@ -105,7 +105,8 @@ class AgroActionEmitter(BaseDecider[AgroConfig]):
             recommendation=(
                 f"Scenario projects price at {price:.2f} BRL "
                 f"({spread:+.1f}% vs baseline). "
-                f"Consider forward selling or price fixation for {self.config.commodity}. "
+                f"Consider holding volume to forward sell or fix {self.config.commodity} "
+                "at that level. "
                 f"Scenario probability {scenario.probability:.0%}; "
                 f"upside scenarios together {move_probability:.0%}."
             ),
@@ -122,8 +123,13 @@ class AgroActionEmitter(BaseDecider[AgroConfig]):
             confidence=round(min(move_probability, 1.0), 4),
             risk_level=scenario.risk_level,
             cost_of_error=CostOfError(
-                false_positive="Premature price fixation locks in suboptimal price",
-                false_negative=f"Missed {spread:.1f}% upside opportunity",
+                false_positive=(
+                    "Volume held back for a rise that does not come stays unpriced "
+                    "and exposed to a fall"
+                ),
+                false_negative=(
+                    f"Volume sold or fixed at the baseline gives up a {spread:.1f}% rise"
+                ),
                 estimated_magnitude=f"{abs(spread):.1f}% of contract value",
             ),
             expires_at=datetime.now(UTC) + timedelta(days=EXPIRY_DAYS),

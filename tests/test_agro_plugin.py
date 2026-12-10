@@ -592,6 +592,28 @@ class TestAgroActionEmitter:
         assert "No actionable signal" in dec.title
 
     @pytest.mark.offline
+    async def test_opportunity_alert_texts_hold_volume_into_the_rise(self):
+        emitter = self._make_emitter()
+        sim = self._make_simulation(
+            baseline_price=100.0,
+            scenario_prices=[("big-up", 110.0, 0.4, RiskLevel.LOW)],
+        )
+
+        (decision,) = (await emitter.decide(sim)).decisions
+
+        assert decision.decision_type == DecisionType.RECOMMENDATION
+        assert (
+            "(+10.0% vs baseline). "
+            "Consider holding volume to forward sell or fix soja at that level. "
+        ) in decision.recommendation
+        assert decision.cost_of_error.false_positive == (
+            "Volume held back for a rise that does not come stays unpriced and exposed to a fall"
+        )
+        assert decision.cost_of_error.false_negative == (
+            "Volume sold or fixed at the baseline gives up a 10.0% rise"
+        )
+
+    @pytest.mark.offline
     async def test_unlikely_scenarios_act_together_when_their_sum_is_likely(self):
         emitter = self._make_emitter()
         sim = self._make_simulation(

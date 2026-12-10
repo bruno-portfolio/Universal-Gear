@@ -46,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The decision panel uses the singular for one scenario or one decision ("1 scenario projects …", "1 of 3 decisions recommends action")
 - `ugear run agro` works with agrobr 2.x: the collector no longer passes the private `_moeda` argument that agrobr 2.0 removed, which made every live run stop at the observation stage; the unused `AgroConfig.currency` field is removed (configs that still set it keep loading)
 - The `agro` downside alert no longer requires a medium-risk scenario, which no scenario of the default grid reaches
+- The `agro` commercialisation opportunity recommends holding volume to forward sell or fix at the projected level instead of fixing the price now, and its costs of error describe that position (volume left unpriced if the rise does not come, the rise given up if sold or fixed at the baseline)
 
 ### Added
 
