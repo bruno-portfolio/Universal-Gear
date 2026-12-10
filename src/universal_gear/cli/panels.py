@@ -391,7 +391,9 @@ def render_track_record(
     table.add_row("Mean Abs Error", Text(f"{mae:.1f}%", style=mae_style))
 
     bias_val = metrics["bias"]
-    bias_label = "over-predicting" if bias_val > 0 else "under-predicting"
+    bias_label = (
+        "over-predicting" if bias_val > 0 else "under-predicting" if bias_val < 0 else "unbiased"
+    )
     bias_style = "dim" if abs(bias_val) < BIAS_NOTABLE else "yellow"
     table.add_row("Bias", Text(f"{bias_val:+.1f}% ({bias_label})", style=bias_style))
 

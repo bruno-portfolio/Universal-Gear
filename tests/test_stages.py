@@ -537,3 +537,48 @@ class TestBacktestMonitor:
         expected_ids = {d.decision_id for d in decision_result.decisions}
         actual_ids = {sc.decision_id for sc in feedback.scorecards}
         assert actual_ids == expected_ids
+
+    @pytest.mark.offline
+    async def test_error_is_signed_predicted_minus_actual(self, decision_result):
+        pvrs = [
+            p
+            for seed in range(5)
+            for sc in (
+                await BacktestMonitor(BacktestConfig(seed=seed)).evaluate(decision_result)
+            ).scorecards
+            for p in sc.predictions_vs_reality
+        ]
+
+        assert any(p.actual > p.predicted for p in pvrs)
+        for p in pvrs:
+            expected = (p.predicted - p.actual) / abs(p.predicted) * 100
+            assert p.error_pct == pytest.approx(expected, abs=0.01)
+
+
+class TestScorecardSummary:
+    """Tests for the scorecard metrics (stages.monitors.scorecard)."""
+
+    @pytest.mark.offline
+    def test_errors_in_both_directions_cancel_in_bias_but_not_in_mae(self):
+        from universal_gear.core.contracts import FeedbackResult, PredictionVsReality, Scorecard
+        from universal_gear.stages.monitors.scorecard import summary
+
+        def pvr(actual: float) -> PredictionVsReality:
+            return PredictionVsReality(
+                metric="price",
+                predicted=100.0,
+                actual=actual,
+                error_pct=100.0 - actual,
+                within_confidence=True,
+            )
+
+        scorecard = Scorecard(
+            decision_id=uuid4(),
+            predictions_vs_reality=[pvr(90.0), pvr(110.0)],
+            decision_outcome="neutral",
+        )
+        metrics = summary(
+            FeedbackResult(scorecards=[scorecard], sources_updated=0, thresholds_adjusted=0)
+        )
+        assert metrics["mae"] == 10.0
+        assert metrics["bias"] == 0.0

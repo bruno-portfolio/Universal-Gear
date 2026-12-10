@@ -53,9 +53,9 @@ class BacktestMonitor(BaseMonitor[BacktestConfig]):
             predicted = condition.threshold
             noise = rng.normal(0, self.config.simulated_noise)
             actual = predicted * (1 + noise)
-            error_pct = abs(actual - predicted) / abs(predicted) * 100 if predicted else 0.0
+            error_pct = (predicted - actual) / abs(predicted) * 100 if predicted else 0.0
 
-            within_ci = error_pct < (self.config.simulated_noise * 100 * 2)
+            within_ci = abs(error_pct) < (self.config.simulated_noise * 100 * 2)
 
             predictions.append(
                 PredictionVsReality(

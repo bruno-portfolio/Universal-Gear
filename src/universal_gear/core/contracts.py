@@ -324,7 +324,11 @@ class DecisionResult(BaseModel):
 
 
 class PredictionVsReality(BaseModel):
-    """Comparison between projection and observed reality."""
+    """Comparison between projection and observed reality.
+
+    ``error_pct`` is signed: ``(predicted - actual) / |predicted|`` in percent, positive when the
+    projection was above reality, so its mean measures bias and its absolute mean the error.
+    """
 
     model_config = ConfigDict(frozen=True)
 

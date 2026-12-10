@@ -417,7 +417,7 @@ def _xlsx_dashboard(wb: Any, result: PipelineResult) -> None:
         if all_pvr:
             hits = sum(1 for p in all_pvr if p.within_confidence)
             hit_rate = f"{hits / len(all_pvr):.0%}"
-            total_err = sum(p.error_pct for p in all_pvr)
+            total_err = sum(abs(p.error_pct) for p in all_pvr)
             mean_error = f"{total_err / len(all_pvr):.1f}%"
         degradations = sum(
             len(sc.source_degradations)
