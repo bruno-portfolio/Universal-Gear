@@ -68,3 +68,52 @@ def walk_forward_coverage(values: Sequence[float], k: float) -> tuple[int, int]:
     """
     deviations = walk_forward_deviations(values)
     return sum(abs(d) <= k for d in deviations), len(deviations)
+
+
+def centered_changes(values: Sequence[float], horizon: int) -> list[float]:
+    """Relative changes over ``horizon`` periods, minus the mean of those changes.
+
+    Centering removes the drift of the window, so the result describes how large the moves were,
+    not their direction. Empty when there are no more than ``horizon`` values or one of them is not
+    positive.
+    """
+    arr = np.asarray(values, dtype=float)
+    if len(arr) <= horizon or np.any(arr <= 0):
+        return []
+    changes = arr[horizon:] / arr[:-horizon] - 1.0
+    return [float(change) for change in changes - changes.mean()]
+
+
+def move_shares(
+    changes: Sequence[float], moves: Sequence[float], margin: float | None = None
+) -> list[float]:
+    """Share of the observed changes that each projected move stands for, in the order of ``moves``.
+
+    Each change goes to the nearest move, and moves equally near split it equally. With a
+    ``margin``, a change only goes to a move on its own side: up above ``margin``, down below
+    ``-margin``, within otherwise. The shares of the moves on one side then add up to the share of
+    the changes on that side. A change whose side has no move goes to the nearest move of all.
+    Without a margin there are no sides.
+
+    Raises:
+        ValueError: If ``changes`` or ``moves`` is empty.
+    """
+    if len(changes) == 0 or len(moves) == 0:
+        raise ValueError("move_shares needs at least one change and one move")
+    targets = np.asarray(moves, dtype=float)
+    target_sides = _side(targets, margin)
+    shares = np.zeros(len(targets))
+    for change in changes:
+        distance = np.abs(targets - change)
+        same_side = target_sides == _side(np.asarray(change, dtype=float), margin)
+        if same_side.any():
+            distance = np.where(same_side, distance, np.inf)
+        nearest = np.isclose(distance, distance.min())
+        shares[nearest] += 1 / nearest.sum()
+    return [float(share) for share in shares / len(changes)]
+
+
+def _side(values: np.ndarray, margin: float | None) -> np.ndarray:
+    if margin is None:
+        return np.zeros_like(values)
+    return np.where(values > margin, 1, np.where(values < -margin, -1, 0))

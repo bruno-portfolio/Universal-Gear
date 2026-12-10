@@ -18,7 +18,12 @@ from universal_gear.core.contracts import (
     SignalValue,
     SimulationResult,
 )
-from universal_gear.core.stats import walk_forward_deviations, walk_forward_p_value
+from universal_gear.core.stats import (
+    centered_changes,
+    move_shares,
+    walk_forward_deviations,
+    walk_forward_p_value,
+)
 from universal_gear.stages.actions.alert import AlertConfig, ConditionalAlertEmitter
 from universal_gear.stages.analyzers.seasonal import (
     MIN_CYCLES_FOR_BASELINE,
@@ -341,6 +346,50 @@ class TestZScoreDetector:
 
         assert np.mean(p_values <= 0.1) == pytest.approx(0.1, abs=0.015)
         assert p_values.min() == pytest.approx(0.1)
+
+
+class TestMoveStatistics:
+    """Tests for the centered changes and their shares among projected moves (core.stats)."""
+
+    @pytest.mark.offline
+    def test_centered_changes_horizon_two(self):
+        changes = centered_changes([100, 100, 110, 99, 121], 2)
+
+        assert changes == pytest.approx([0.0366667, -0.0733333, 0.0366667], abs=1e-6)
+
+    @pytest.mark.offline
+    def test_centered_changes_short_or_non_positive_series_is_empty(self):
+        assert centered_changes([1, 2], 2) == []
+        assert centered_changes([1, 0, 2, 3], 2) == []
+
+    @pytest.mark.offline
+    def test_move_shares_each_side_gets_its_frequency(self):
+        changes = [-0.08, -0.01, 0.0, 0.02, 0.06, 0.07, 0.12, 0.03]
+        moves = [-0.125, -0.075, 0.0, 0.075, 0.125]
+
+        shares = move_shares(changes, moves, 0.05)
+
+        assert shares == pytest.approx([0, 0.125, 0.5, 0.25, 0.125])
+
+    @pytest.mark.offline
+    def test_move_shares_change_stays_on_its_side_of_the_margin(self):
+        assert move_shares([0.051], [0.04, 0.10], 0.05) == [0.0, 1.0]
+        assert move_shares([0.051], [0.04, 0.10]) == [1.0, 0.0]
+
+    @pytest.mark.offline
+    def test_move_shares_ties_split_equally(self):
+        assert move_shares([0.0], [-0.02, 0.02, 0.02]) == pytest.approx([1 / 3] * 3)
+
+    @pytest.mark.offline
+    def test_move_shares_side_without_move_goes_to_nearest(self):
+        assert move_shares([-0.08], [0.0, 0.075], 0.05) == [1.0, 0.0]
+
+    @pytest.mark.offline
+    def test_move_shares_empty_input_raises(self):
+        with pytest.raises(ValueError, match="at least one change and one move"):
+            move_shares([], [0.0])
+        with pytest.raises(ValueError, match="at least one change and one move"):
+            move_shares([0.0], [])
 
 
 class TestConditionalScenarioEngine:
