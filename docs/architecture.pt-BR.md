@@ -121,7 +121,7 @@ A dataclass `StageMetrics` captura dados de temporização e resultado para cada
 
 A configuração é tratada em dois níveis:
 
-1. **Configuração global** -- `Pydantic BaseSettings` lê variáveis de ambiente e arquivos `.env`.
+1. **Opções globais** -- flags de `ugear run` (`--verbose`, `--json`, `--fail-fast/--no-fail-fast`, `--output`). Não há objeto de configurações, nem leitura de variáveis de ambiente ou de arquivo `.env`.
 2. **Configuração de plugin** -- Cada plugin define seu próprio `Config(BaseModel)` com campos e validação específicos do plugin.
 
 Um formato declarativo `pipeline.yaml` está planejado para uma versão futura (pós-MVP) para permitir que pipelines sejam definidos sem escrever código Python.

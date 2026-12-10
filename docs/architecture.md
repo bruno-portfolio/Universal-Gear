@@ -119,7 +119,7 @@ The `StageMetrics` dataclass captures timing and outcome data for every stage ru
 
 Configuration is handled at two levels:
 
-1. **Global config** -- `Pydantic BaseSettings` reads from environment variables and `.env` files.
+1. **Global options** -- flags of `ugear run` (`--verbose`, `--json`, `--fail-fast/--no-fail-fast`, `--output`). There is no settings object, and no environment variable or `.env` file is read.
 2. **Plugin config** -- Each plugin defines its own `Config(BaseModel)` with plugin-specific fields and validation.
 
 A declarative `pipeline.yaml` format is planned for a future release (post-MVP) to allow pipelines to be defined without writing Python code.

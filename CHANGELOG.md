@@ -68,6 +68,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `agro` and `finance` collect 26 weeks by default (was 90 days), so scenario probabilities rest on about 24 two-week changes; the bundled `finance` sample covers April–September 2026
 - `finance` collects SELIC (SGS 432) by default
 
+### Removed
+
+- The unused `UniversalGearSettings` and the `pydantic-settings` and `pyyaml` dependencies; nothing read them
+
 ## [0.2.0] - 2026-02-08
 
 ### Added
