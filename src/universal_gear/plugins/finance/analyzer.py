@@ -16,6 +16,7 @@ from universal_gear.core.contracts import (
 )
 from universal_gear.core.interfaces import BaseAnalyzer
 from universal_gear.core.registry import register_analyzer
+from universal_gear.core.stats import conformal_p_value
 from universal_gear.plugins.finance.config import FinanceConfig
 
 ZSCORE_ANOMALY_THRESHOLD = 2.0
@@ -102,7 +103,7 @@ class FinanceAnalyzer(BaseAnalyzer[FinanceConfig]):
 
         arr = np.array(prices)
         mean = float(np.mean(arr[:-1]))
-        std = float(np.std(arr[:-1]))
+        std = float(np.std(arr[:-1], ddof=1))
         if std == 0:
             return []
 
@@ -113,6 +114,7 @@ class FinanceAnalyzer(BaseAnalyzer[FinanceConfig]):
             return []
 
         direction = "above" if zscore > 0 else "below"
+        p_value = conformal_p_value(arr[:-1].tolist(), float(current))
         now = datetime.now(UTC)
         source_ids = [s.state_id for s in states]
 
@@ -121,11 +123,12 @@ class FinanceAnalyzer(BaseAnalyzer[FinanceConfig]):
                 statement=(f"USD/BRL rate {abs(zscore):.1f} std devs {direction} recent mean"),
                 rationale=(
                     f"Current rate {current:.4f} vs mean {mean:.4f} "
-                    f"(std {std:.4f}). This may indicate a macro shift "
+                    f"(std {std:.4f}), conformal p-value {p_value:.2f}. "
+                    f"This may indicate a macro shift "
                     f"in the BRL exchange rate."
                 ),
                 status=HypothesisStatus.PENDING,
-                confidence=min(abs(zscore) / (ZSCORE_ANOMALY_THRESHOLD * 2), 1.0),
+                confidence=round(1.0 - p_value, 4),
                 valid_until=now + timedelta(days=HYPOTHESIS_VALIDITY_DAYS),
                 validation_criteria=[
                     ValidationCriterion(

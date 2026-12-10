@@ -16,6 +16,7 @@ from universal_gear.core.contracts import (
 )
 from universal_gear.core.interfaces import BaseAnalyzer
 from universal_gear.core.registry import register_analyzer
+from universal_gear.core.stats import conformal_p_value
 from universal_gear.plugins.agro.config import AgroConfig
 
 DEVIATION_THRESHOLD = 1.5
@@ -99,7 +100,7 @@ class AgroAnalyzer(BaseAnalyzer[AgroConfig]):
 
         arr = np.array(prices)
         mean = float(np.mean(arr[:-1]))
-        std = float(np.std(arr[:-1]))
+        std = float(np.std(arr[:-1], ddof=1))
         if std == 0:
             return []
 
@@ -110,6 +111,7 @@ class AgroAnalyzer(BaseAnalyzer[AgroConfig]):
             return []
 
         direction = "above" if deviation > 0 else "below"
+        p_value = conformal_p_value(arr[:-1].tolist(), float(current))
         now = datetime.now(UTC)
         source_ids = [s.state_id for s in states]
 
@@ -120,11 +122,12 @@ class AgroAnalyzer(BaseAnalyzer[AgroConfig]):
                     f"{direction} recent mean"
                 ),
                 rationale=(
-                    f"Current price {current:.2f} vs mean {mean:.2f} (std {std:.2f}). "
+                    f"Current price {current:.2f} vs mean {mean:.2f} (std {std:.2f}), "
+                    f"conformal p-value {p_value:.2f}. "
                     f"This may indicate a supply/demand imbalance for {self.config.commodity}."
                 ),
                 status=HypothesisStatus.PENDING,
-                confidence=min(abs(deviation) / (DEVIATION_THRESHOLD * 2), 1.0),
+                confidence=round(1.0 - p_value, 4),
                 valid_until=now + timedelta(days=HYPOTHESIS_VALIDITY_DAYS),
                 validation_criteria=[
                     ValidationCriterion(

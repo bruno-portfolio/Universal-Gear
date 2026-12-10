@@ -17,6 +17,7 @@ from universal_gear.core.contracts import (
 )
 from universal_gear.core.interfaces import BaseAnalyzer
 from universal_gear.core.registry import register_analyzer
+from universal_gear.core.stats import conformal_p_value
 
 DEFAULT_CYCLE_PERIODS = 12
 DEFAULT_DEVIATION_THRESHOLD = 2.0
@@ -73,6 +74,8 @@ class SeasonalAnomalyDetector(BaseAnalyzer[SeasonalAnalyzerConfig]):
         if deviation < self.config.deviation_threshold:
             return []
 
+        p_value = conformal_p_value(same_phase.tolist(), current)
+
         direction = "above" if current > mean else "below"
         source_ids = [s.state_id for s in states]
         now = datetime.now(UTC)
@@ -86,10 +89,11 @@ class SeasonalAnomalyDetector(BaseAnalyzer[SeasonalAnalyzerConfig]):
                     f"Current value {current:.2f} vs seasonal mean {mean:.2f} "
                     f"(std {std:.2f}) of the same phase in the last {len(same_phase)} cycles "
                     f"of {cycle} periods. Deviation of {deviation:.1f} standard deviations "
-                    f"exceeds threshold {self.config.deviation_threshold}."
+                    f"exceeds threshold {self.config.deviation_threshold}; "
+                    f"conformal p-value {p_value:.2f}."
                 ),
                 status=HypothesisStatus.PENDING,
-                confidence=min(deviation / (self.config.deviation_threshold * 2), 1.0),
+                confidence=round(1.0 - p_value, 4),
                 valid_until=now + timedelta(days=self.config.validity_days),
                 validation_criteria=[
                     ValidationCriterion(

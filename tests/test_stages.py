@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
+import numpy as np
 import pytest
 
 from universal_gear.core.contracts import (
@@ -263,6 +264,45 @@ class TestSeasonalAnomalyDetector:
         result = await analyzer.analyze(compression_result)
 
         assert result.states_analyzed == len(compression_result.states)
+
+
+class TestZScoreDetector:
+    """Tests for ZScoreDetector and its conformal confidence (stages.analyzers.zscore)."""
+
+    @pytest.mark.offline
+    async def test_confidence_cannot_exceed_what_the_window_supports(self):
+        prices = [100.0, 101.0, 500.0]
+        states = _make_market_states(len(prices), price_values=prices)
+
+        result = await ZScoreDetector(ZScoreAnalyzerConfig()).analyze(
+            _compression_from_states(states)
+        )
+
+        assert len(result.hypotheses) == 1
+        assert result.hypotheses[0].confidence == pytest.approx(2 / 3, abs=1e-4)
+
+    @pytest.mark.offline
+    async def test_window_too_short_for_a_deviation_produces_no_hypothesis(self):
+        prices = [100.0, 101.0, 99.0, 100.5, 500.0]
+        states = _make_market_states(len(prices), price_values=prices)
+
+        result = await ZScoreDetector(ZScoreAnalyzerConfig(window_size=2)).analyze(
+            _compression_from_states(states)
+        )
+
+        assert result.hypotheses == []
+
+    @pytest.mark.offline
+    def test_conformal_p_value_is_exact_for_exchangeable_values(self):
+        from universal_gear.core.stats import conformal_p_value
+
+        rng = np.random.default_rng(7)
+        p_values = np.array(
+            [conformal_p_value(w[:-1].tolist(), float(w[-1])) for w in rng.normal(size=(4000, 10))]
+        )
+
+        assert np.mean(p_values <= 0.1) == pytest.approx(0.1, abs=0.015)
+        assert p_values.min() == pytest.approx(0.1)
 
 
 class TestConditionalScenarioEngine:
