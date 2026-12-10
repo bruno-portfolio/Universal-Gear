@@ -64,7 +64,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `agro` and `finance` scenario probabilities are the historical frequency of centered two-week changes of the observed series (`historical_frequency_centered`): they measure how large moves have been, not their direction; with fewer than 8 changes the heuristic grid weights stay (`inverse_distance_to_baseline`); one pseudo-observation split across the three sides keeps any side from reading as impossible
 - `agro` and `finance` actions issue a report instead of acting when scenario probabilities are heuristic grid weights (history shorter than 10 weekly states)
 - **Breaking:** `FinanceModelConfig.exchange_scenarios` and `selic_scenarios` (absolute levels) are replaced by `exchange_moves_pct` (percent of the observed rate, default −12.5/−7.5/0/+7.5/+12.5) and `selic_moves_pp` (percentage points of the baseline target, default −1/0/+1), so the grid follows the observed levels; the old names are rejected
-- The minimum probability to act is set per decision type in `FinanceConfig` (hedge 0.15, exposure alert 0.05, cost warning 0.05) and `AgroConfig` (opportunity 0.15, downside 0.15) instead of a fixed 0.3
+- The minimum probability to act is set per decision type in `FinanceConfig` (hedge 0.15, exposure alert 0.04, cost warning 0.03) and `AgroConfig` (opportunity 0.15, downside 0.15) instead of a fixed 0.3
 - `agro` and `finance` collect 26 weeks by default (was 90 days), so scenario probabilities rest on about 24 two-week changes; the bundled `finance` sample covers April–September 2026
 - `finance` collects SELIC (SGS 432) by default
 

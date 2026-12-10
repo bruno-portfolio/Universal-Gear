@@ -212,8 +212,8 @@ class TestFinanceConfig:
     def test_finance_config_min_probability_defaults(self):
         cfg = FinanceConfig()
         assert cfg.hedge_min_probability == 0.15
-        assert cfg.exposure_alert_min_probability == 0.05
-        assert cfg.cost_warning_min_probability == 0.05
+        assert cfg.exposure_alert_min_probability == 0.04
+        assert cfg.cost_warning_min_probability == 0.03
 
     @pytest.mark.offline
     def test_finance_config_min_probability_out_of_range_is_rejected(self):
@@ -742,14 +742,14 @@ class TestFinanceActionEmitter:
         sim = self._make_simulation(
             baseline_rate=5.75,
             scenario_rates=[
-                ("down", 5.0, 0.04, RiskLevel.HIGH),
-                ("flat", 5.75, 0.96, RiskLevel.LOW),
+                ("down", 5.0, 0.02, RiskLevel.HIGH),
+                ("flat", 5.75, 0.98, RiskLevel.LOW),
             ],
         )
 
         result = await emitter.decide(sim)
         assert [d.decision_type for d in result.decisions] == [DecisionType.REPORT]
-        assert result.decisions[0].confidence == pytest.approx(0.96)
+        assert result.decisions[0].confidence == pytest.approx(0.98)
 
     @pytest.mark.offline
     async def test_unlikely_scenarios_act_together_when_their_sum_is_likely(self):
@@ -863,10 +863,61 @@ class TestFinanceActionEmitter:
             scenario_rates=[(f"down-{i}", 4.6, 0.008333, RiskLevel.MEDIUM) for i in range(6)],
         )
 
-        result = await self._make_emitter().decide(sim)
+        emitter = self._make_emitter(exposure_alert_min_probability=0.05)
+
+        result = await emitter.decide(sim)
 
         assert _decision_kinds(result) == {(DecisionType.ALERT, "Exposure alert"): 6}
         assert [d.confidence for d in result.decisions] == [0.05] * 6
+
+    @pytest.mark.offline
+    @pytest.mark.parametrize(("n", "confidence"), [(24, 0.04), (25, 0.0385)])
+    async def test_cost_warning_one_large_move_in_default_window_warns(self, n, confidence):
+        result = await _decisions_from_changes([0.13] + [0.0] * (n - 1))
+
+        assert _decision_kinds(result) == {(DecisionType.TRIGGER, "Cost impact warning"): 2}
+        assert [d.confidence for d in result.decisions] == pytest.approx([confidence] * 2, abs=1e-4)
+
+    @pytest.mark.offline
+    async def test_exposure_alert_one_fall_alerts_in_longer_window(self):
+        result = await _decisions_from_changes([-0.07] + [0.0] * 25)
+
+        assert _decision_kinds(result) == {(DecisionType.ALERT, "Exposure alert"): 6}
+        assert [d.confidence for d in result.decisions] == pytest.approx([0.0494] * 6, abs=1e-4)
+
+    @pytest.mark.offline
+    @pytest.mark.parametrize(("n", "confidence"), [(24, 0.0533), (25, 0.0513)])
+    async def test_exposure_alert_one_fall_in_default_window_alerts(self, n, confidence):
+        result = await _decisions_from_changes([-0.07] + [0.0] * (n - 1))
+
+        assert _decision_kinds(result) == {(DecisionType.ALERT, "Exposure alert"): 6}
+        assert [d.confidence for d in result.decisions] == pytest.approx([confidence] * 6, abs=1e-4)
+
+    @pytest.mark.offline
+    async def test_exposure_alert_side_never_seen_does_not_alert(self):
+        result = await _decisions_from_changes([0.0] * 8)
+
+        (decision,) = result.decisions
+        assert decision.decision_type == DecisionType.REPORT
+        assert decision.confidence == pytest.approx(0.9259, abs=1e-4)
+
+    @pytest.mark.offline
+    @pytest.mark.parametrize(
+        ("n", "hold_confidence", "hedge_confidence"), [(24, 0.8533, 0.1733), (25, 0.859, 0.1667)]
+    )
+    async def test_hedge_needs_four_rises_in_default_window(
+        self, n, hold_confidence, hedge_confidence
+    ):
+        three = await _decisions_from_changes([0.07] * 3 + [0.0] * (n - 3))
+        four = await _decisions_from_changes([0.07] * 4 + [0.0] * (n - 4))
+
+        (hold,) = three.decisions
+        assert hold.decision_type == DecisionType.REPORT
+        assert hold.confidence == pytest.approx(hold_confidence, abs=1e-4)
+        assert _decision_kinds(four) == {(DecisionType.RECOMMENDATION, "Hedge recommendation"): 6}
+        assert [d.confidence for d in four.decisions] == pytest.approx(
+            [hedge_confidence] * 6, abs=1e-4
+        )
 
 
 # ---------------------------------------------------------------------------
