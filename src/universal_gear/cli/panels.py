@@ -152,7 +152,7 @@ def _consolidate_fn(fn_texts: list[str]) -> str:
     return fn_texts[0]
 
 
-def _build_scenario_summary(decisions: list[DecisionObject], total_scenarios: int) -> str:
+def _build_scenario_summary(decisions: list[DecisionObject]) -> str:
     """Build a scenario summary line with upside/downside range."""
     pcts: list[float] = []
     for d in decisions:
@@ -166,8 +166,8 @@ def _build_scenario_summary(decisions: list[DecisionObject], total_scenarios: in
             spread = f"{lo_abs:.1f}%"
         else:
             spread = f"{min(lo_abs, hi_abs):.1f}% and {max(lo_abs, hi_abs):.1f}%"
-        return f"{n} of {total_scenarios} scenarios project {direction} between {spread}"
-    return f"{n} of {total_scenarios} scenarios"
+        return f"{n} scenarios project {direction} between {spread}"
+    return f"{n} scenarios"
 
 
 def _risk_range_label(risk_levels: set[RiskLevel]) -> str:
@@ -193,7 +193,6 @@ def _group_decisions(decisions: list[DecisionObject]) -> list[DecisionGroup]:
         key = (_title_prefix(d.title), d.decision_type.value)
         buckets[key].append(d)
 
-    total_scenarios = len(decisions)
     groups: list[DecisionGroup] = []
     for (prefix, _dt_val), members in buckets.items():
         confs = [d.confidence for d in members]
@@ -217,7 +216,7 @@ def _group_decisions(decisions: list[DecisionObject]) -> list[DecisionGroup]:
                 risk_levels=risks,
                 cost_of_error_fp=fp,
                 cost_of_error_fn=fn,
-                scenario_summary=_build_scenario_summary(members, total_scenarios),
+                scenario_summary=_build_scenario_summary(members),
                 drivers=drivers,
             )
         )

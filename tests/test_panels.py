@@ -257,6 +257,17 @@ class TestGroupDecisions:
 
         assert len(groups) == 2
 
+    def test_scenario_summary_counts_only_group_members(self):
+        decisions = [
+            _make_decision(title="Upside alert: A"),
+            _make_decision(title="Upside alert: B"),
+            _make_decision(title="Downside risk: C"),
+        ]
+        groups = _group_decisions(decisions)
+
+        assert groups[0].scenario_summary == "2 scenarios"
+        assert "of 3" not in groups[0].scenario_summary
+
 
 @pytest.mark.offline
 class TestSummaryLine:
@@ -389,7 +400,7 @@ class TestToyPipelineRegression:
         groups = _group_decisions(decisions)
 
         assert len(groups) == 1
-        assert "2 of 2 scenarios" in groups[0].scenario_summary
+        assert groups[0].scenario_summary == "2 scenarios"
 
     def test_drivers_fallback_shows_examples(self):
         decisions = [
@@ -449,7 +460,8 @@ class TestRenderGroupedVsUngrouped:
 
         assert "Commercialisation opportunity" in output
         assert "Action:" in output
-        assert "2 of 2 scenarios" in output
+        assert "2 scenarios project upside between 5.8% and 13.2%" in output
+        assert "of 2 scenarios" not in output
         assert "Summary:" in output
 
 
